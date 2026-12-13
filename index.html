@@ -36,7 +36,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
 @-webkit-keyframes tickerMove { from { -webkit-transform: translate3d(0, 0, 0); } to { -webkit-transform: translate3d(-50%, 0, 0); } }
 @keyframes tickerMove { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
 #wsrc { position: absolute; left: 1.1rem; bottom: .6rem; font-size: .7rem; color: #3f4f61; }
-#hint { position: absolute; left: 0; right: 0; bottom: .6rem; text-align: center; font-size: .85rem; color: #4e6075; }
+#hint { position: absolute; left: 0; right: 0; bottom: .6rem; text-align: center; font-size: 1.1rem; color: #fff; }
 
 /* Keskiosa */
 #main { height: 100%; display: flex; flex-direction: column; padding: 1.3rem 1.25rem .6rem; }
@@ -115,7 +115,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
       <div id="days"></div>
       <div id="ticker"><div id="tickerIn"></div></div>
       <div id="wsrc"></div>
-      <div id="hint">▲ Aikataulut ja uutiset: vedä ylös</div>
+      <div id="hint">▲ Bussi- ja juna-aikataulut: vedä ylös</div>
     </div>
   </div>
 
@@ -231,7 +231,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   var stationsNext = 0, stationsDone = false;
 
   // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
-  var BUILD = '20261213-1646';
+  var BUILD = '20261213-1655';
   var startedAt = Date.now(), lastCheck = Date.now();
   function checkUpdate() {
     request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
