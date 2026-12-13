@@ -30,6 +30,11 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
 #nowInfo { font-size: 1.7rem; color: #9fb0c3; margin-left: 2.5rem; line-height: 1.6; }
 #nowInfo b { color: #e9eff6; font-weight: 600; font-size: 2.3rem; }
 #uWeather { position: absolute; top: .7rem; right: 1.1rem; font-size: .8rem; }
+#ticker { flex: none; display: none; overflow: hidden; white-space: nowrap; padding-top: 1.1rem; border-top: 1px solid #1d2733; font-size: 1.6rem; color: #c8d3df; }
+#tickerIn { display: inline-block; -webkit-animation: tickerMove linear infinite; animation: tickerMove linear infinite; }
+#tickerIn .sep { color: #4e6075; margin: 0 1.6rem; }
+@-webkit-keyframes tickerMove { from { -webkit-transform: translate3d(0, 0, 0); } to { -webkit-transform: translate3d(-50%, 0, 0); } }
+@keyframes tickerMove { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
 #wsrc { position: absolute; left: 1.1rem; bottom: .6rem; font-size: .7rem; color: #3f4f61; }
 #hint { position: absolute; left: 0; right: 0; bottom: .6rem; text-align: center; font-size: .85rem; color: #4e6075; }
 
@@ -113,6 +118,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
       </div>
       <div id="hours"><div class="empty">Ladataan…</div></div>
       <div id="days"></div>
+      <div id="ticker"><div id="tickerIn"></div></div>
       <div id="wsrc"></div>
       <div id="hint">▲ Aikataulut ja uutiset: vedä ylös</div>
     </div>
@@ -180,8 +186,8 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     // suunta: valinnainen. Näytetään vain bussit, jotka pysähtyvät myöhemmin pysäkillä, jonka nimessä on tämä sana (esim. 'Kauppatori'). Tyhjä '' = pois.
     bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, otsikko: 'Bussit', ryhmat: [{ nimi: 'Tori', otsikko: 'Bussit torille' }, { nimi: 'Trio', otsikko: 'Bussit trioon' }], valinnat: [{ pysakki: 'Rykmentinkatu P', linja: '3', nimi: 'Tori' }, { pysakki: 'Rykmentinkatu P', linja: '32', nimi: 'Trio' }, { pysakki: 'Kasarmikatu I', linja: '96', nimi: 'Tori' }], linjat: [], suunta: '', suuntaNimi: '', maara: 40, paivitysSek: 45 },
 
-    // Uutiset: näkyvät ruudun alapuolella, vierittämällä (paalla: false = pois). Syötteen voi vaihtaa mihin tahansa RSS-osoitteeseen.
-    uutiset:  { paalla: true, syote: 'https://feeds.yle.fi/uutiset/v1/majorHeadlines/YLE_UUTISET.rss', maara: 12, paivitysMin: 10 },
+    // Uutiset: rullaavana bannerina sääsivulla ja listana aikataulusivun alla (paalla: false = pois). 'nopeus' = bannerin vauhti (kuvapistettä sekunnissa), 'banneri' = montako otsikkoa bannerissa. Syötteen voi vaihtaa mihin tahansa RSS-osoitteeseen.
+    uutiset:  { paalla: true, syote: 'https://feeds.yle.fi/uutiset/v1/majorHeadlines/YLE_UUTISET.rss', maara: 12, paivitysMin: 10, nopeus: 70, banneri: 8 },
 
     // Sivu lataa itsensä uudelleen tämän välein (pitää vanhan iPadin muistin kurissa)
     palaaYlosSek: 60,   // vieritetty näkymä palaa itsestään ylös, kun kukaan ei kosketa näyttöä näin monta sekuntia
@@ -235,7 +241,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   var stationsNext = 0, stationsDone = false;
 
   // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
-  var BUILD = '20261213-1628';
+  var BUILD = '20261213-1636';
   var startedAt = Date.now(), lastCheck = Date.now();
   function checkUpdate() {
     request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
@@ -773,9 +779,29 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
       } catch (e) { viaProxy(); }
     }, viaProxy);
   }
+  var tickerKey = '';
+  function renderTicker() { // rullaava otsikkorivi; rakennetaan uudelleen vain, kun otsikot muuttuvat (muuten animaatio nykäisisi)
+    var list = data.news, box = $('tickerIn'), titles = [], i, c, copy;
+    if (!list || !list.length) { return; }
+    for (i = 0; i < list.length && i < CONFIG.uutiset.maara && i < (CONFIG.uutiset.banneri || 8); i++) { titles.push(list[i].title); }
+    var key = titles.join('|');
+    if (key === tickerKey) { return; }
+    tickerKey = key;
+    clear(box);
+    for (c = 0; c < 2; c++) { // kaksi identtistä kopiota: animaatio siirtää tasan 50 %, jolloin silmukka on saumaton
+      copy = el('span');
+      for (i = 0; i < titles.length; i++) { copy.appendChild(el('span', null, titles[i])); copy.appendChild(el('span', 'sep', '•')); }
+      box.appendChild(copy);
+    }
+    $('ticker').style.display = 'block';
+    var dur = Math.max(20, (box.offsetWidth / 2) / (CONFIG.uutiset.nopeus || 70));
+    box.style.webkitAnimationDuration = dur + 's';
+    box.style.animationDuration = dur + 's';
+  }
   function renderNews() {
     var box = $('news'), list = data.news;
     if (!list) { return; }
+    renderTicker();
     clear(box);
     for (var i = 0; i < list.length && i < CONFIG.uutiset.maara; i++) {
       var row = el('div', 'news');
