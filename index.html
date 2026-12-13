@@ -62,7 +62,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
 .p-l { background: #7a3b8f; }
 .p-b { background: #24507f; }
 .dest { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-.meta { flex: none; color: #6f8399; font-size: .8rem; margin-left: .5rem; max-width: 7rem; overflow: hidden; text-overflow: ellipsis; }
+.meta { flex: none; color: #6f8399; font-size: .8rem; margin-left: .5rem; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
 .when { flex: none; margin-left: .6rem; font-weight: 600; text-align: right; min-width: 3.4rem; }
 .when .old { color: #6f8399; font-weight: 400; text-decoration: line-through; font-size: .8rem; margin-right: .3rem; }
 .when .late { color: #e0a458; }
@@ -154,10 +154,11 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     //   'lat'/'lon': koordinaatit suoraan; muuten käytetään yllä olevaa paikan lat/lon-arvoa
     // Avaimen, osoitteen ja pysäkit voi antaa myös sivun osoitteessa (?avain=...&osoite=...&pysakit=...),
     // jolloin ne eivät jää julkiseen tiedostoon.
+    // valinnat: tarkka valinta pysäkki + linja -pareina, esim. { pysakki: 'Rykmentinkatu P', linja: '3' }. Linjoja voi olla useita pilkulla: '4,5'. Tyhjä [] = ei käytössä.
     // pysakit: valitut pysäkit (tunnus kuten 'H0123', koko nimi tai gtfsId). Tyhjä [] = kaikki 'sade' metrin säteellä olevat pysäkit.
     // linjat: valitut linjat, esim. ['4','5']. Tyhjä [] = kaikki linjat.
     // suunta: valinnainen. Näytetään vain bussit, jotka pysähtyvät myöhemmin pysäkillä, jonka nimessä on tämä sana (esim. 'Kauppatori'). Tyhjä '' = pois.
-    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, linjat: [], suunta: '', suuntaNimi: '', maara: 30, paivitysSek: 45 },
+    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, valinnat: [{ pysakki: 'Rykmentinkatu P', linja: '3' }, { pysakki: 'Kasarmikatu I', linja: '96' }], linjat: [], suunta: '', suuntaNimi: '', maara: 30, paivitysSek: 45 },
 
     // Uutiset: pois käytöstä (paalla: false). Jos haluat takaisin, vaihda true. Syötteen voi vaihtaa mihin tahansa RSS-osoitteeseen.
     uutiset:  { paalla: false, syote: 'https://feeds.yle.fi/uutiset/v1/majorHeadlines/YLE_UUTISET.rss', maara: 4, paivitysMin: 10 },
@@ -179,6 +180,14 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     if (p.osoite) { CONFIG.bussit.osoite = p.osoite; }
     if (p.pysakit) { CONFIG.bussit.pysakit = p.pysakit.split(','); }
     if (p.linjat) { CONFIG.bussit.linjat = p.linjat.split(','); }
+    if (p.valinnat) { // esim. ?valinnat=Rykmentinkatu+P:3,Kasarmikatu+I:96
+      var vv = p.valinnat.split(','), vo = [], x, c;
+      for (x = 0; x < vv.length; x++) {
+        c = vv[x].lastIndexOf(':');
+        vo.push(c > 0 ? { pysakki: vv[x].substring(0, c), linja: vv[x].substring(c + 1) } : { pysakki: vv[x], linja: '' });
+      }
+      CONFIG.bussit.valinnat = vo;
+    }
     if (p.sade) { CONFIG.bussit.sade = parseInt(p.sade, 10) || CONFIG.bussit.sade; }
   })();
 
@@ -208,7 +217,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   var stationsNext = 0, stationsDone = false;
 
   // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
-  var BUILD = '20261213-1234';
+  var BUILD = '20261213-1247';
   var startedAt = Date.now(), lastCheck = Date.now();
   function checkUpdate() {
     request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
@@ -435,7 +444,13 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     var pat = b.suunta ? ' patterns{code stops{gtfsId name}}' : '';
     var tp = b.suunta ? 'trip{route{shortName} pattern{code}}' : 'trip{route{shortName}}';
     var f = 'gtfsId name code' + pat + ' stoptimesWithoutPatterns(numberOfDepartures: 8){scheduledDeparture realtimeDeparture realtime serviceDay headsign ' + tp + '}';
-    return '{stopsByRadius(lat:' + la + ',lon:' + lo + ',radius:' + b.sade + ',first:40){edges{node{stop{' + f + '}}}}}';
+    var q = 'r:stopsByRadius(lat:' + la + ',lon:' + lo + ',radius:' + b.sade + ',first:40){edges{node{stop{' + f + '}}}}';
+    var rules = b.valinnat || [], seen = {}, n = 0, i, nm;
+    for (i = 0; i < rules.length; i++) { // haetaan valitut pysäkit myös nimellä, jotta ne löytyvät sijainnista riippumatta
+      nm = rules[i].pysakki;
+      if (nm && !seen[nm]) { seen[nm] = true; q += ' n' + n + ':stops(name:' + JSON.stringify(nm) + '){' + f + '}'; n++; }
+    }
+    return '{' + q + '}';
   }
   function inList(list, vals) { // onko jokin arvoista (pieninä kirjaimina) listalla
     var k, v, n;
@@ -451,15 +466,26 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     var url = 'https://api.digitransit.fi/routing/v2/' + b.alue + '/gtfs/v1?digitransit-subscription-key=' + encodeURIComponent(b.avain);
     request('POST', url, JSON.stringify({ query: busQuery(b, la, lo) }), { 'Content-Type': 'application/json' }, function (txt) {
       try {
-        var j = JSON.parse(txt), stops = [], i, s, p, z;
-        if (j.data && j.data.stops) { stops = j.data.stops; }
-        else if (j.data && j.data.stopsByRadius) {
-          for (i = 0; i < j.data.stopsByRadius.edges.length; i++) { stops.push(j.data.stopsByRadius.edges[i].node.stop); }
-        } else { throw new Error('no data'); }
-        var out = [];
+        var j = JSON.parse(txt), stops = [], seenId = {}, i, s, p, z, r, key, v;
+        if (!j.data) { throw new Error('no data'); }
+        var add = function (x) { if (x && !seenId[x.gtfsId]) { seenId[x.gtfsId] = true; stops.push(x); } };
+        for (key in j.data) {
+          if (!j.data.hasOwnProperty(key)) { continue; }
+          v = j.data[key];
+          if (v && v.edges) { for (i = 0; i < v.edges.length; i++) { add(v.edges[i].node && v.edges[i].node.stop); } }
+          else if (v && v.length !== undefined) { for (i = 0; i < v.length; i++) { add(v[i]); } }
+        }
+        var rules = b.valinnat || [], out = [];
         for (i = 0; i < stops.length; i++) {
           if (!stops[i]) { continue; }
-          if (b.pysakit && b.pysakit.length && !inList(b.pysakit, [stops[i].code, stops[i].gtfsId, stops[i].name])) { continue; }
+          var tail = String(stops[i].gtfsId || '').split(':').pop(), stopRules = null;
+          if (rules.length) { // pysäkki + linja -parit
+            stopRules = [];
+            for (r = 0; r < rules.length; r++) {
+              if (inList([rules[r].pysakki], [stops[i].name, stops[i].code, stops[i].gtfsId, tail])) { stopRules.push(rules[r]); }
+            }
+            if (!stopRules.length) { continue; }
+          } else if (b.pysakit && b.pysakit.length && !inList(b.pysakit, [stops[i].code, stops[i].gtfsId, stops[i].name, tail])) { continue; }
           var sts = stops[i].stoptimesWithoutPatterns || [];
           // Suunta: mitkä linjakuviot (pattern) jatkavat tältä pysäkiltä myöhemmin haluttuun paikkaan
           var okPat = null;
@@ -480,11 +506,18 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
           for (s = 0; s < sts.length; s++) {
             var st = sts[s];
             if (okPat && !(st.trip && st.trip.pattern && okPat[st.trip.pattern.code])) { continue; }
+            if (stopRules) {
+              var lineOk = false, ln = st.trip && st.trip.route ? st.trip.route.shortName : '';
+              for (r = 0; r < stopRules.length; r++) {
+                if (!stopRules[r].linja || inList(String(stopRules[r].linja).split(','), [ln])) { lineOk = true; break; }
+              }
+              if (!lineOk) { continue; }
+            }
             if (b.linjat && b.linjat.length && !inList(b.linjat, [st.trip && st.trip.route ? st.trip.route.shortName : ''])) { continue; }
             out.push({
               line: st.trip && st.trip.route ? st.trip.route.shortName : '',
               head: st.headsign || '',
-              stop: stops[i].name + (stops[i].code ? ' ' + stops[i].code : ''),
+              stop: stops[i].name,
               time: (st.serviceDay + st.realtimeDeparture) * 1000,
               sched: (st.serviceDay + st.scheduledDeparture) * 1000,
               rt: !!st.realtime
