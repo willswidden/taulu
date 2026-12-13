@@ -116,7 +116,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
       </div>
       <div class="col" id="colBuses">
         <div class="panel grow" id="pBuses">
-          <h2><span>Bussit</span><span class="upd" id="uBuses"></span></h2>
+          <h2><span id="bTitle">Bussit</span><span class="upd" id="uBuses"></span></h2>
           <div id="buses"><div class="empty">Ladataan…</div></div>
         </div>
       </div>
@@ -154,7 +154,8 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     //   'lat'/'lon': koordinaatit suoraan; muuten käytetään yllä olevaa paikan lat/lon-arvoa
     // Avaimen, osoitteen ja pysäkit voi antaa myös sivun osoitteessa (?avain=...&osoite=...&pysakit=...),
     // jolloin ne eivät jää julkiseen tiedostoon.
-    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, maara: 30, paivitysSek: 45 },
+    // suunta: näytetään vain bussit, jotka pysähtyvät myöhemmin pysäkillä, jonka nimessä on tämä sana. Tyhjä '' = kaikki bussit.
+    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, suunta: 'Kauppatori', suuntaNimi: 'Kauppatori', maara: 30, paivitysSek: 45 },
 
     // Uutiset: pois käytöstä (paalla: false). Jos haluat takaisin, vaihda true. Syötteen voi vaihtaa mihin tahansa RSS-osoitteeseen.
     uutiset:  { paalla: false, syote: 'https://feeds.yle.fi/uutiset/v1/majorHeadlines/YLE_UUTISET.rss', maara: 4, paivitysMin: 10 },
@@ -203,7 +204,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   var stationsNext = 0, stationsDone = false;
 
   // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
-  var BUILD = '20261213-1229';
+  var BUILD = '20261213-1233';
   var startedAt = Date.now(), lastCheck = Date.now();
   function checkUpdate() {
     request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
@@ -427,20 +428,22 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   /* ---------- bussit (Digitransit) ---------- */
   function busesOn() { return !!(CONFIG.bussit.paalla && CONFIG.bussit.avain); }
   function busQuery(b, la, lo) {
-    var f = 'gtfsId name code stoptimesWithoutPatterns(numberOfDepartures: 8){scheduledDeparture realtimeDeparture realtime serviceDay headsign trip{route{shortName}}}';
+    var pat = b.suunta ? ' patterns{code stops{gtfsId name}}' : '';
+    var tp = b.suunta ? 'trip{route{shortName} pattern{code}}' : 'trip{route{shortName}}';
+    var f = 'gtfsId name code' + pat + ' stoptimesWithoutPatterns(numberOfDepartures: 8){scheduledDeparture realtimeDeparture realtime serviceDay headsign ' + tp + '}';
     if (b.pysakit && b.pysakit.length) {
       var ids = [];
       for (var i = 0; i < b.pysakit.length; i++) { ids.push(JSON.stringify(b.pysakit[i])); }
       return '{stops(ids:[' + ids.join(',') + ']){' + f + '}}';
     }
-    return '{stopsByRadius(lat:' + la + ',lon:' + lo + ',radius:' + b.sade + ',first:8){edges{node{stop{' + f + '}}}}}';
+    return '{stopsByRadius(lat:' + la + ',lon:' + lo + ',radius:' + b.sade + ',first:20){edges{node{stop{' + f + '}}}}}';
   }
   function fetchBuses(cb, la, lo) {
     var b = CONFIG.bussit;
     var url = 'https://api.digitransit.fi/routing/v2/' + b.alue + '/gtfs/v1?digitransit-subscription-key=' + encodeURIComponent(b.avain);
     request('POST', url, JSON.stringify({ query: busQuery(b, la, lo) }), { 'Content-Type': 'application/json' }, function (txt) {
       try {
-        var j = JSON.parse(txt), stops = [], i, s;
+        var j = JSON.parse(txt), stops = [], i, s, p, z;
         if (j.data && j.data.stops) { stops = j.data.stops; }
         else if (j.data && j.data.stopsByRadius) {
           for (i = 0; i < j.data.stopsByRadius.edges.length; i++) { stops.push(j.data.stopsByRadius.edges[i].node.stop); }
@@ -449,8 +452,25 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
         for (i = 0; i < stops.length; i++) {
           if (!stops[i]) { continue; }
           var sts = stops[i].stoptimesWithoutPatterns || [];
+          // Suunta: mitkä linjakuviot (pattern) jatkavat tältä pysäkiltä myöhemmin haluttuun paikkaan
+          var okPat = null;
+          if (CONFIG.bussit.suunta && stops[i].patterns) {
+            var want = String(CONFIG.bussit.suunta).toLowerCase(), known = false;
+            okPat = {};
+            for (p = 0; p < stops[i].patterns.length; p++) {
+              var pt = stops[i].patterns[p], ps = pt.stops || [], idx = -1;
+              for (z = 0; z < ps.length; z++) { if (ps[z] && ps[z].gtfsId === stops[i].gtfsId) { idx = z; break; } }
+              if (idx < 0) { continue; }
+              known = true;
+              for (z = idx + 1; z < ps.length; z++) {
+                if (ps[z] && String(ps[z].name).toLowerCase().indexOf(want) >= 0) { okPat[pt.code] = true; break; }
+              }
+            }
+            if (!known) { okPat = null; } // tietoa ei saatu: näytetään kaikki tämän pysäkin bussit
+          }
           for (s = 0; s < sts.length; s++) {
             var st = sts[s];
+            if (okPat && !(st.trip && st.trip.pattern && okPat[st.trip.pattern.code])) { continue; }
             out.push({
               line: st.trip && st.trip.route ? st.trip.route.shortName : '',
               head: st.headsign || '',
@@ -567,6 +587,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   show('pHours', CONFIG.saa.paalla);
   show('colTrains', CONFIG.junat.paalla); show('colBuses', busesOn());
   show('newsPanel', CONFIG.uutiset.paalla);
+  $('bTitle').textContent = 'Bussit' + (CONFIG.bussit.suunta && CONFIG.bussit.suuntaNimi ? ' → ' + CONFIG.bussit.suuntaNimi : '');
   $('tTitle').textContent = 'Junat · ' + (CONFIG.junat.nimi || CONFIG.junat.asema) + (CONFIG.junat.suuntaNimi ? ' → ' + CONFIG.junat.suuntaNimi : '');
   if (!CONFIG.saa.paalla) { $('now').style.display = 'none'; }
 
