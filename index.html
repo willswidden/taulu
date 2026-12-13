@@ -23,7 +23,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
 #app { position: fixed; top: 0; left: 0; right: 0; bottom: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 
 /* Sivu 1: iso sää */
-#pHours { flex: 1; position: relative; display: flex; flex-direction: column; justify-content: space-around; padding: 2.2rem 1.5rem 3rem; }
+#pHours { flex: 1; position: relative; display: flex; flex-direction: column; justify-content: space-around; padding: 2.2rem 1.5rem 3rem; background: #000; }
 #now { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; }
 #nowIcon { font-size: 12rem; line-height: 1; margin-right: 1.5rem; }
 #nowTemp { font-size: 14rem; font-weight: 200; line-height: 1; }
@@ -227,7 +227,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   var stationsNext = 0, stationsDone = false;
 
   // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
-  var BUILD = '20261213-1620';
+  var BUILD = '20261213-1624';
   var startedAt = Date.now(), lastCheck = Date.now();
   function checkUpdate() {
     request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
