@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<title>Taulu</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Taulu">
+<meta name="format-detection" content="telephone=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<style>
+/* Kaikki koot rem-yksiköissä: 1 rem = 12,8 px, kun näytön leveys on 1024 px (iPad vaakatilassa). Skaalautuu muille näytöille.
+   Isompi luku (esim. 1.5625vw) = isompi teksti ja vähemmän rivejä, pienempi luku = pienempi teksti ja enemmän rivejä. */
+html { font-size: 1.25vw; -webkit-text-size-adjust: 100%; }
+@media (orientation: portrait) { html { font-size: 1.6667vw; } }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
+  font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-user-select: none; -webkit-touch-callout: none; }
+#app { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; padding: .9rem 1.25rem .6rem; }
+
+/* Ylärivi: päivämäärä ja nykyinen sää */
+#top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 7.2rem; }
+#date { font-size: 2.6rem; font-weight: 300; color: #c4d0de; }
+#date::first-letter { text-transform: uppercase; }
+#now { display: flex; align-items: center; }
+#nowIcon { font-size: 4.4rem; line-height: 1; margin-right: .9rem; }
+#nowTemp { font-size: 5.2rem; font-weight: 200; line-height: 1; }
+#nowInfo { font-size: 1.25rem; color: #9fb0c3; margin-left: 1.2rem; line-height: 1.55; }
+#nowInfo b { color: #e9eff6; font-weight: 600; }
+
+/* Keskiosa */
+#main { flex: 1; display: flex; flex-direction: column; min-height: 0; margin-top: .4rem; }
+#pHours { flex: none; }
+#cols { flex: 1; display: flex; min-height: 0; }
+.col { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.col + .col { margin-left: .9rem; }
+.panel { background: #121922; border-radius: .9rem; padding: .75rem 1.1rem; margin-bottom: .75rem; overflow: hidden; min-height: 0; }
+.grow { flex: 1; }
+.panel h2 { font-size: .9rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #6f8399;
+  margin-bottom: .45rem; display: flex; justify-content: space-between; align-items: baseline; }
+.upd { font-weight: 400; letter-spacing: 0; text-transform: none; color: #4e6075; }
+.err { color: #e0a458; }
+.empty { color: #5f7287; font-size: 1.15rem; padding-top: .4rem; }
+
+/* Tuntiennuste */
+#hours { display: flex; }
+.hr { flex: 1; text-align: center; }
+.hr .h { font-size: 1rem; color: #7d90a6; }
+.hr .i { font-size: 2rem; line-height: 1.3; }
+.hr .t { font-size: 1.3rem; font-weight: 600; }
+.hr .p { font-size: .85rem; color: #5aa9e6; height: 1.1rem; }
+
+/* Junat, bussit, uutiset */
+.row { display: flex; align-items: center; height: 1.7rem; font-size: .95rem; white-space: nowrap; }
+.row + .row { border-top: 1px solid #1d2733; }
+.pill { flex: none; min-width: 2.5rem; text-align: center; font-weight: 700; font-size: .8rem; padding: .05rem .35rem; border-radius: .3rem; margin-right: .6rem; color: #fff; }
+.p-c { background: #1f7a4d; }
+.p-l { background: #7a3b8f; }
+.p-b { background: #24507f; }
+.dest { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.meta { flex: none; color: #6f8399; font-size: .8rem; margin-left: .5rem; max-width: 7rem; overflow: hidden; text-overflow: ellipsis; }
+.when { flex: none; margin-left: .6rem; font-weight: 600; text-align: right; min-width: 3.4rem; }
+.when .old { color: #6f8399; font-weight: 400; text-decoration: line-through; font-size: .8rem; margin-right: .3rem; }
+.when .late { color: #e0a458; }
+.when .rt { color: #5fd08b; }
+.when .cnt { color: #6f8399; font-weight: 400; font-size: .8rem; margin-left: .3rem; }
+.cancelled .dest, .cancelled .when { color: #e06c6c; text-decoration: line-through; }
+
+#ver { position: fixed; right: .7rem; bottom: .15rem; font-size: .6rem; color: #3a4756; }
+#newsPanel { flex: none; margin-bottom: 0; }
+.news { display: flex; align-items: baseline; height: 2.05rem; font-size: 1.3rem; white-space: nowrap; }
+.news + .news { border-top: 1px solid #1d2733; }
+.news .n { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.news .a { flex: none; color: #6f8399; font-size: 1rem; margin-left: 1rem; }
+
+/* Pystytila: sarakkeet allekkain */
+@media (orientation: portrait) {
+  #top { height: 6rem; }
+  #date { font-size: 2rem; }
+  #nowIcon { font-size: 3.4rem; margin-right: .6rem; }
+  #nowTemp { font-size: 4.2rem; }
+  #nowInfo { font-size: 1.05rem; margin-left: .8rem; }
+  #cols { flex-direction: column; }
+  .col { flex: 1 1 0; }
+  .col + .col { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<div id="ver"></div>
+<div id="app">
+  <div id="top">
+    <div id="date"></div>
+    <div id="now">
+      <div id="nowIcon"></div>
+      <div id="nowTemp"></div>
+      <div id="nowInfo"></div>
+    </div>
+  </div>
+
+  <div id="main">
+    <div class="panel" id="pHours">
+      <h2><span>Seuraavat tunnit</span><span class="upd" id="uWeather"></span></h2>
+      <div id="hours"><div class="empty">Ladataan…</div></div>
+    </div>
+    <div id="cols">
+      <div class="col" id="colTrains">
+        <div class="panel grow" id="pTrains">
+          <h2><span id="tTitle">Junat</span><span class="upd" id="uTrains"></span></h2>
+          <div id="trains"><div class="empty">Ladataan…</div></div>
+        </div>
+      </div>
+      <div class="col" id="colBuses">
+        <div class="panel grow" id="pBuses">
+          <h2><span>Bussit</span><span class="upd" id="uBuses"></span></h2>
+          <div id="buses"><div class="empty">Ladataan…</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="newsPanel">
+    <h2><span>Uutiset</span><span class="upd" id="uNews"></span></h2>
+    <div id="news"><div class="empty">Ladataan…</div></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================== ASETUKSET – muokkaa tästä ================== */
+  var CONFIG = {
+    paikka: 'Lahti',
+    lat: 60.9827,
+    lon: 25.6612,
+    aikavyohyke: 'Europe/Helsinki',
+
+    saa:      { paalla: true, paivitysMin: 10 },
+
+    // Junat: Digitraffic (ei avainta). Aseman lyhenne: Lahti = LH, Helsinki = HKI, Tampere = TPE, Kouvola = KV
+    junat:    { paalla: true, asema: 'LH', nimi: 'Lahti', maara: 30, paivitysSek: 60 },
+
+    // Bussit: Digitransit (Lahti kuuluu Waltti-alueeseen). Vaatii ilmaisen API-avaimen, katso ohje.
+    // Kun 'avain' on tyhjä, bussipaneeli ei näy lainkaan.
+    // Pysäkit valitaan jollakin näistä (ensimmäinen käytössä oleva voittaa):
+    //   'pysakit': tunnukset, esim. ['Lahti:1234', 'Lahti:1235'] (löytyvät digitransit.fi:n pysäkkisivun osoitteesta)
+    //   'osoite':  esim. 'Aleksanterinkatu 1, Lahti' -> sivu hakee osoitteen koordinaatit ja kaikki pysäkit 'sade' metrin säteeltä
+    //   'lat'/'lon': koordinaatit suoraan; muuten käytetään yllä olevaa paikan lat/lon-arvoa
+    // Avaimen, osoitteen ja pysäkit voi antaa myös sivun osoitteessa (?avain=...&osoite=...&pysakit=...),
+    // jolloin ne eivät jää julkiseen tiedostoon.
+    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, maara: 30, paivitysSek: 45 },
+
+    // Uutiset: pois käytöstä (paalla: false). Jos haluat takaisin, vaihda true. Syötteen voi vaihtaa mihin tahansa RSS-osoitteeseen.
+    uutiset:  { paalla: false, syote: 'https://feeds.yle.fi/uutiset/v1/majorHeadlines/YLE_UUTISET.rss', maara: 4, paivitysMin: 10 },
+
+    // Sivu lataa itsensä uudelleen tämän välein (pitää vanhan iPadin muistin kurissa)
+    uudelleenlatausH: 6
+  };
+  /* =============================================================== */
+
+  // Asetukset voi antaa myös sivun osoitteessa: ?avain=...&osoite=Katu+1,+Lahti&pysakit=Lahti:1234,Lahti:1235
+  (function () {
+    var q = window.location.search.replace(/^\?/, ''), parts = q ? q.split('&') : [], p = {}, i, kv, key;
+    for (i = 0; i < parts.length; i++) {
+      kv = parts[i].split('=');
+      key = kv[0];
+      try { p[decodeURIComponent(key)] = decodeURIComponent(kv.slice(1).join('=').replace(/\+/g, ' ')); } catch (e) { /* ohita */ }
+    }
+    if (p.avain) { CONFIG.bussit.avain = p.avain; }
+    if (p.osoite) { CONFIG.bussit.osoite = p.osoite; }
+    if (p.pysakit) { CONFIG.bussit.pysakit = p.pysakit.split(','); }
+  })();
+
+  var DAYS_LONG = ['sunnuntai', 'maanantai', 'tiistai', 'keskiviikko', 'torstai', 'perjantai', 'lauantai'];
+  var MONTHS = ['tammikuuta', 'helmikuuta', 'maaliskuuta', 'huhtikuuta', 'toukokuuta', 'kesäkuuta',
+                'heinäkuuta', 'elokuuta', 'syyskuuta', 'lokakuuta', 'marraskuuta', 'joulukuuta'];
+
+  // WMO-säätilakoodit
+  var WMO = {
+    0: ['☀️', 'Selkeää'], 1: ['🌤', 'Melko selkeää'], 2: ['⛅', 'Puolipilvistä'], 3: ['☁️', 'Pilvistä'],
+    45: ['🌫', 'Sumua'], 48: ['🌫', 'Huurretta'],
+    51: ['🌦', 'Heikkoa tihkua'], 53: ['🌦', 'Tihkua'], 55: ['🌧', 'Runsasta tihkua'],
+    56: ['🌧', 'Jäätävää tihkua'], 57: ['🌧', 'Jäätävää tihkua'],
+    61: ['🌧', 'Heikkoa sadetta'], 63: ['🌧', 'Sadetta'], 65: ['🌧', 'Runsasta sadetta'],
+    66: ['🌧', 'Jäätävää sadetta'], 67: ['🌧', 'Jäätävää sadetta'],
+    71: ['🌨', 'Heikkoa lumisadetta'], 73: ['🌨', 'Lumisadetta'], 75: ['❄️', 'Runsasta lumisadetta'], 77: ['🌨', 'Lumirakeita'],
+    80: ['🌦', 'Sadekuuroja'], 81: ['🌧', 'Sadekuuroja'], 82: ['🌧', 'Voimakkaita kuuroja'],
+    85: ['🌨', 'Lumikuuroja'], 86: ['❄️', 'Runsaita lumikuuroja'],
+    95: ['⛈', 'Ukkosta'], 96: ['⛈', 'Ukkosta ja rakeita'], 99: ['⛈', 'Ukkosta ja rakeita']
+  };
+
+  // Yleisimmät asemat valmiina; muut haetaan Digitrafficin asemaluettelosta tarvittaessa
+  var STATIONS = {
+    HKI: 'Helsinki', PSL: 'Pasila', TKL: 'Tikkurila', KE: 'Kerava', RI: 'Riihimäki', LH: 'Lahti', KV: 'Kouvola',
+    TPE: 'Tampere', TKU: 'Turku', LR: 'Lappeenranta', JNS: 'Joensuu', OL: 'Oulu', KUO: 'Kuopio', JY: 'Jyväskylä'
+  };
+  var stationsNext = 0, stationsDone = false;
+
+  // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
+  var BUILD = '20261213-1227';
+  var startedAt = Date.now(), lastCheck = Date.now();
+  function checkUpdate() {
+    request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
+      var m = new RegExp("BUILD = '(\\d{8}-\\d{4})'").exec(txt);
+      if (m && m[1] !== BUILD && navigator.onLine !== false) { window.location.reload(); }
+    }, function () { /* ei haittaa */ });
+  }
+  var data = { weather: null, trains: null, buses: null, news: null };
+  var lastOk = { weather: 0, trains: 0, buses: 0, news: 0 };
+
+  /* ---------- apufunktiot ---------- */
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text !== undefined && text !== null) { e.appendChild(document.createTextNode(text)); }
+    return e;
+  }
+  function clear(n) { while (n.firstChild) { n.removeChild(n.firstChild); } }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function hhmm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function num(x, decimals) {
+    var f = Math.pow(10, decimals || 0);
+    return String(Math.round(x * f) / f).replace('.', ',');
+  }
+  function temp(t) {
+    var r = Math.round(t);
+    return (r < 0 ? '−' + (-r) : '' + r) + '°';
+  }
+  function ago(ts) {
+    var min = Math.round((Date.now() - ts) / 60000);
+    if (min < 1) { return 'nyt'; }
+    if (min < 60) { return min + ' min'; }
+    if (min < 1440) { return Math.round(min / 60) + ' h'; }
+    return Math.round(min / 1440) + ' pv';
+  }
+  function request(method, url, body, headers, ok, fail) {
+    var x = new XMLHttpRequest(), done = false;
+    function finish(good, v) { if (done) { return; } done = true; if (good) { ok(v); } else { fail(v); } }
+    x.open(method, url, true);
+    x.timeout = 20000;
+    if (headers) { for (var k in headers) { if (headers.hasOwnProperty(k)) { x.setRequestHeader(k, headers[k]); } } }
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) { return; }
+      if (x.status >= 200 && x.status < 300) { finish(true, x.responseText); } else { finish(false, 'HTTP ' + x.status); }
+    };
+    x.ontimeout = function () { finish(false, 'timeout'); };
+    x.onerror = function () { finish(false, 'error'); };
+    try { x.send(body || null); } catch (e) { finish(false, String(e)); }
+  }
+  function setStatus(id, key, ok) {
+    var n = $(id);
+    if (!n) { return; }
+    if (ok) {
+      lastOk[key] = Date.now();
+      n.className = 'upd';
+      n.textContent = 'päivitetty ' + hhmm(new Date(lastOk[key]));
+    } else {
+      n.className = 'upd err';
+      n.textContent = '⚠ ei yhteyttä' + (lastOk[key] ? ' · viimeksi ' + hhmm(new Date(lastOk[key])) : '');
+    }
+  }
+
+  /* ---------- kello ---------- */
+  function tickClock() {
+    var d = new Date();
+    $('date').textContent = DAYS_LONG[d.getDay()] + ' ' + d.getDate() + '. ' + MONTHS[d.getMonth()];
+  }
+
+  /* ---------- sää (Open-Meteo) ---------- */
+  function icon(code, isDay) {
+    var w = WMO[code];
+    var i = w ? w[0] : '❔';
+    if (isDay === 0) {
+      if (code === 0 || code === 1) { i = '🌙'; } else if (code === 2) { i = '☁️'; }
+    }
+    return i;
+  }
+  function loadWeather(cb) {
+    var c = CONFIG;
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + c.lat + '&longitude=' + c.lon +
+      '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,is_day' +
+      '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset' +
+      '&wind_speed_unit=ms&forecast_days=2&timezone=' + encodeURIComponent(c.aikavyohyke);
+    request('GET', url, null, null, function (txt) {
+      try { data.weather = JSON.parse(txt); renderWeather(); setStatus('uWeather', 'weather', true); cb(true); }
+      catch (e) { setStatus('uWeather', 'weather', false); cb(false); }
+    }, function () { setStatus('uWeather', 'weather', false); cb(false); });
+  }
+  function renderWeather() {
+    var j = data.weather;
+    if (!j || !j.current) { return; }
+    var cur = j.current, w = WMO[cur.weather_code] || ['❔', ''];
+    $('nowIcon').textContent = icon(cur.weather_code, cur.is_day);
+    $('nowTemp').textContent = temp(cur.temperature_2m);
+    var info = $('nowInfo');
+    clear(info);
+    var l1 = el('div'); l1.appendChild(el('b', null, w[1])); info.appendChild(l1);
+    info.appendChild(el('div', null, 'Tuntuu ' + temp(cur.apparent_temperature) + ' · Tuuli ' + num(cur.wind_speed_10m) + ' m/s'));
+    if (j.daily && j.daily.sunrise && j.daily.sunrise[0]) {
+      info.appendChild(el('div', null, 'Aurinko ' + j.daily.sunrise[0].substring(11, 16) + ' – ' + j.daily.sunset[0].substring(11, 16)));
+    }
+
+    // Tunnit: joka toinen tunti, 12 kpl
+    var h = j.hourly, hoursBox = $('hours'), i0 = 0, i, k;
+    clear(hoursBox);
+    var curKey = String(cur.time).substring(0, 13);
+    for (i = 0; i < h.time.length; i++) { if (h.time[i].substring(0, 13) >= curKey) { i0 = i; break; } }
+    for (k = 0; k < 12; k++) {
+      i = i0 + k * 2;
+      if (i >= h.time.length) { break; }
+      var cell = el('div', 'hr');
+      cell.appendChild(el('div', 'h', h.time[i].substring(11, 13)));
+      cell.appendChild(el('div', 'i', icon(h.weather_code[i], h.is_day ? h.is_day[i] : 1)));
+      cell.appendChild(el('div', 't', temp(h.temperature_2m[i])));
+      var p = h.precipitation_probability ? h.precipitation_probability[i] : null;
+      cell.appendChild(el('div', 'p', (p !== null && p !== undefined && p >= 20) ? p + ' %' : ''));
+      hoursBox.appendChild(cell);
+    }
+  }
+
+  // Poistaa paneelin lopusta rivit, jotka eivät mahdu näkyviin (sama koodi toimii vaaka- ja pystytilassa)
+  function fitRows(box) {
+    var panel = box.parentNode, rem = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+    var limit = panel.getBoundingClientRect().bottom - 0.75 * rem;
+    while (box.children.length > 1 && box.lastChild.getBoundingClientRect().bottom > limit + 1) { box.removeChild(box.lastChild); }
+  }
+
+  /* ---------- junat (Digitraffic) ---------- */
+  function cleanName(s) { return String(s).replace(/\s+asema$/i, ''); }
+  function ensureStations(codes, cb) {
+    var missing = false, i;
+    for (i = 0; i < codes.length; i++) { if (!STATIONS[codes[i]]) { missing = true; } }
+    if (!missing || stationsDone || Date.now() < stationsNext) { cb(); return; }
+    stationsNext = Date.now() + 600000;
+    request('GET', 'https://rata.digitraffic.fi/api/v1/metadata/stations', null, null, function (txt) {
+      try {
+        var arr = JSON.parse(txt);
+        for (var n = 0; n < arr.length; n++) {
+          if (arr[n].passengerTraffic && !STATIONS[arr[n].stationShortCode]) { STATIONS[arr[n].stationShortCode] = cleanName(arr[n].stationName); }
+        }
+        stationsDone = true;
+      } catch (e) { /* jää koodeiksi */ }
+      cb();
+    }, function () { cb(); });
+  }
+  function loadTrains(cb) {
+    var t = CONFIG.junat;
+    var url = 'https://rata.digitraffic.fi/api/v1/live-trains/station/' + encodeURIComponent(t.asema) +
+      '?arrived_trains=0&arriving_trains=0&departed_trains=0&departing_trains=30&include_nonstopping=false' +
+      '&train_categories=Commuter,Long-distance';
+    request('GET', url, null, null, function (txt) {
+      try {
+        var arr = JSON.parse(txt), out = [], codes = [], i, r;
+        for (i = 0; i < arr.length; i++) {
+          var tr = arr[i], rows = tr.timeTableRows || [], dep = null;
+          for (r = 0; r < rows.length; r++) {
+            if (rows[r].stationShortCode === t.asema && rows[r].type === 'DEPARTURE') { dep = rows[r]; break; }
+          }
+          if (!dep || dep.commercialStop === false) { continue; }
+          var sched = Date.parse(dep.scheduledTime);
+          var est = Date.parse(dep.actualTime || dep.liveEstimateTime || dep.scheduledTime);
+          if (isNaN(est) || isNaN(sched)) { continue; }
+          var last = rows[rows.length - 1].stationShortCode;
+          codes.push(last);
+          out.push({
+            line: tr.commuterLineID || (tr.trainType + ' ' + tr.trainNumber),
+            commuter: tr.trainCategory === 'Commuter',
+            dest: last, sched: sched, time: est,
+            track: dep.commercialTrack,
+            cancelled: !!(tr.cancelled || dep.cancelled)
+          });
+        }
+        out.sort(function (a, b) { return a.time - b.time; });
+        data.trains = out;
+        ensureStations(codes, function () { renderTrains(); setStatus('uTrains', 'trains', true); cb(true); });
+      } catch (e) { setStatus('uTrains', 'trains', false); cb(false); }
+    }, function () { setStatus('uTrains', 'trains', false); cb(false); });
+  }
+  function whenCell(ts, sched, cancelled) {
+    var c = el('div', 'when'), now = Date.now(), mins = Math.round((ts - now) / 60000);
+    var delay = Math.round((ts - sched) / 60000);
+    if (sched && delay >= 2 && !cancelled) {
+      c.appendChild(el('span', 'old', hhmm(new Date(sched))));
+      c.appendChild(el('span', 'late', hhmm(new Date(ts))));
+    } else {
+      c.appendChild(document.createTextNode(hhmm(new Date(ts))));
+    }
+    if (mins >= 0 && mins < 60 && !cancelled) { c.appendChild(el('span', 'cnt', mins + ' min')); }
+    return c;
+  }
+  function renderTrains() {
+    var box = $('trains'), list = data.trains;
+    if (!list) { return; }
+    clear(box);
+    var now = Date.now(), shown = 0, max = CONFIG.junat.maara;
+    for (var i = 0; i < list.length && shown < max; i++) {
+      var t = list[i];
+      if (t.time < now - 60000) { continue; }
+      var row = el('div', 'row' + (t.cancelled ? ' cancelled' : ''));
+      row.appendChild(el('div', 'pill ' + (t.commuter ? 'p-c' : 'p-l'), t.line));
+      row.appendChild(el('div', 'dest', STATIONS[t.dest] || t.dest));
+      if (t.track) { row.appendChild(el('div', 'meta', 'raide ' + t.track)); }
+      row.appendChild(whenCell(t.time, t.sched, t.cancelled));
+      box.appendChild(row);
+      shown++;
+    }
+    if (!shown) { box.appendChild(el('div', 'empty', 'Ei lähteviä junia lähiaikoina')); }
+    fitRows(box);
+  }
+
+  /* ---------- bussit (Digitransit) ---------- */
+  function busesOn() { return !!(CONFIG.bussit.paalla && CONFIG.bussit.avain); }
+  function busQuery(b, la, lo) {
+    var f = 'gtfsId name code stoptimesWithoutPatterns(numberOfDepartures: 8){scheduledDeparture realtimeDeparture realtime serviceDay headsign trip{route{shortName}}}';
+    if (b.pysakit && b.pysakit.length) {
+      var ids = [];
+      for (var i = 0; i < b.pysakit.length; i++) { ids.push(JSON.stringify(b.pysakit[i])); }
+      return '{stops(ids:[' + ids.join(',') + ']){' + f + '}}';
+    }
+    return '{stopsByRadius(lat:' + la + ',lon:' + lo + ',radius:' + b.sade + ',first:8){edges{node{stop{' + f + '}}}}}';
+  }
+  function fetchBuses(cb, la, lo) {
+    var b = CONFIG.bussit;
+    var url = 'https://api.digitransit.fi/routing/v2/' + b.alue + '/gtfs/v1?digitransit-subscription-key=' + encodeURIComponent(b.avain);
+    request('POST', url, JSON.stringify({ query: busQuery(b, la, lo) }), { 'Content-Type': 'application/json' }, function (txt) {
+      try {
+        var j = JSON.parse(txt), stops = [], i, s;
+        if (j.data && j.data.stops) { stops = j.data.stops; }
+        else if (j.data && j.data.stopsByRadius) {
+          for (i = 0; i < j.data.stopsByRadius.edges.length; i++) { stops.push(j.data.stopsByRadius.edges[i].node.stop); }
+        } else { throw new Error('no data'); }
+        var out = [];
+        for (i = 0; i < stops.length; i++) {
+          if (!stops[i]) { continue; }
+          var sts = stops[i].stoptimesWithoutPatterns || [];
+          for (s = 0; s < sts.length; s++) {
+            var st = sts[s];
+            out.push({
+              line: st.trip && st.trip.route ? st.trip.route.shortName : '',
+              head: st.headsign || '',
+              stop: stops[i].name + (stops[i].code ? ' ' + stops[i].code : ''),
+              time: (st.serviceDay + st.realtimeDeparture) * 1000,
+              sched: (st.serviceDay + st.scheduledDeparture) * 1000,
+              rt: !!st.realtime
+            });
+          }
+        }
+        out.sort(function (a, c) { return a.time - c.time; });
+        data.buses = out;
+        renderBuses(); setStatus('uBuses', 'buses', true); cb(true);
+      } catch (e) { setStatus('uBuses', 'buses', false); cb(false); }
+    }, function () { setStatus('uBuses', 'buses', false); cb(false); });
+  }
+  var geo = { addr: null, lat: null, lon: null };
+  function geocode(b, ok, fail) {
+    if (geo.addr === b.osoite && geo.lat !== null) { ok(geo.lat, geo.lon); return; }
+    var url = 'https://api.digitransit.fi/geocoding/v1/search?size=1&text=' + encodeURIComponent(b.osoite) +
+      '&digitransit-subscription-key=' + encodeURIComponent(b.avain);
+    request('GET', url, null, null, function (txt) {
+      try {
+        var c = JSON.parse(txt).features[0].geometry.coordinates; // [lon, lat]
+        geo = { addr: b.osoite, lat: c[1], lon: c[0] };
+        ok(geo.lat, geo.lon);
+      } catch (e) { fail(); }
+    }, fail);
+  }
+  function loadBuses(cb) {
+    var b = CONFIG.bussit;
+    function bad() { setStatus('uBuses', 'buses', false); cb(false); }
+    if (b.pysakit && b.pysakit.length) { fetchBuses(cb, 0, 0); }
+    else if (b.osoite) { geocode(b, function (la, lo) { fetchBuses(cb, la, lo); }, bad); }
+    else { fetchBuses(cb, b.lat !== null ? b.lat : CONFIG.lat, b.lon !== null ? b.lon : CONFIG.lon); }
+  }
+  function renderBuses() {
+    var box = $('buses'), list = data.buses;
+    if (!list) { return; }
+    clear(box);
+    var now = Date.now(), shown = 0, max = CONFIG.bussit.maara;
+    for (var i = 0; i < list.length && shown < max; i++) {
+      var b = list[i];
+      if (b.time < now - 30000) { continue; }
+      var row = el('div', 'row');
+      row.appendChild(el('div', 'pill p-b', b.line));
+      row.appendChild(el('div', 'dest', b.head));
+      row.appendChild(el('div', 'meta', b.stop));
+      var mins = Math.round((b.time - now) / 60000);
+      var w = el('div', 'when');
+      w.appendChild(el('span', b.rt ? 'rt' : null, mins <= 0 ? 'nyt' : (mins < 15 ? mins + ' min' : hhmm(new Date(b.time)))));
+      row.appendChild(w);
+      box.appendChild(row);
+      shown++;
+    }
+    if (!shown) { box.appendChild(el('div', 'empty', 'Ei lähtöjä lähiaikoina')); }
+    fitRows(box);
+  }
+
+  /* ---------- uutiset (RSS) ---------- */
+  function parseUtc(s) { // 'YYYY-MM-DD HH:MM:SS' (UTC)
+    var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(s || '');
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : NaN;
+  }
+  function loadNews(cb) {
+    var feed = CONFIG.uutiset.syote;
+    function ok(items) {
+      data.news = items; renderNews(); setStatus('uNews', 'news', true); cb(true);
+    }
+    function viaProxy() {
+      request('GET', 'https://api.allorigins.win/raw?url=' + encodeURIComponent(feed), null, null, function (txt) {
+        try {
+          var doc = new DOMParser().parseFromString(txt, 'text/xml');
+          var nodes = doc.getElementsByTagName('item'), items = [];
+          for (var i = 0; i < nodes.length; i++) {
+            var t = nodes[i].getElementsByTagName('title')[0], p = nodes[i].getElementsByTagName('pubDate')[0];
+            if (t) { items.push({ title: t.textContent, time: p ? Date.parse(p.textContent) : NaN }); }
+          }
+          if (!items.length) { throw new Error('empty'); }
+          ok(items);
+        } catch (e) { setStatus('uNews', 'news', false); cb(false); }
+      }, function () { setStatus('uNews', 'news', false); cb(false); });
+    }
+    request('GET', 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(feed), null, null, function (txt) {
+      try {
+        var j = JSON.parse(txt), items = [];
+        if (j.status !== 'ok' || !j.items || !j.items.length) { throw new Error('bad'); }
+        for (var i = 0; i < j.items.length; i++) { items.push({ title: j.items[i].title, time: parseUtc(j.items[i].pubDate) }); }
+        ok(items);
+      } catch (e) { viaProxy(); }
+    }, viaProxy);
+  }
+  function renderNews() {
+    var box = $('news'), list = data.news;
+    if (!list) { return; }
+    clear(box);
+    for (var i = 0; i < list.length && i < CONFIG.uutiset.maara; i++) {
+      var row = el('div', 'news');
+      row.appendChild(el('div', 'n', list[i].title));
+      if (!isNaN(list[i].time)) { row.appendChild(el('div', 'a', ago(list[i].time))); }
+      box.appendChild(row);
+    }
+  }
+
+  /* ---------- päivityssilmukka ---------- */
+  var modules = [];
+  function add(on, everyMs, run, render) { if (on) { modules.push({ every: everyMs, last: 0, run: run, render: render }); } }
+  add(CONFIG.saa.paalla, CONFIG.saa.paivitysMin * 60000, loadWeather, null);
+  add(CONFIG.junat.paalla, CONFIG.junat.paivitysSek * 1000, loadTrains, renderTrains);
+  add(busesOn(), CONFIG.bussit.paivitysSek * 1000, loadBuses, renderBuses);
+  add(CONFIG.uutiset.paalla, CONFIG.uutiset.paivitysMin * 60000, loadNews, renderNews);
+
+  function show(id, on) { $(id).style.display = on ? '' : 'none'; }
+  show('pHours', CONFIG.saa.paalla);
+  show('colTrains', CONFIG.junat.paalla); show('colBuses', busesOn());
+  show('newsPanel', CONFIG.uutiset.paalla);
+  $('tTitle').textContent = 'Junat · ' + (CONFIG.junat.nimi || CONFIG.junat.asema);
+  if (!CONFIG.saa.paalla) { $('now').style.display = 'none'; }
+
+  function startRun(m) {
+    m.last = Date.now();
+    m.run(function (success) { if (!success) { m.last = Date.now() - m.every + 30000; } }); // virheestä uusi yritys 30 s päästä
+  }
+  function tick() {
+    var now = Date.now(), i;
+    for (i = 0; i < modules.length; i++) {
+      var m = modules[i];
+      if (now - m.last >= m.every) { startRun(m); } else if (m.render) { m.render(); }
+    }
+    if (now - lastCheck > 300000) { lastCheck = now; checkUpdate(); }
+    if (now - startedAt > CONFIG.uudelleenlatausH * 3600000 && navigator.onLine !== false) { window.location.reload(); }
+  }
+
+  $('ver').textContent = 'v' + BUILD.substring(4);
+  tickClock();
+  setInterval(tickClock, 2000);
+  tick();
+  setInterval(tick, 10000);
+})();
+</script>
+</body>
+</html>
