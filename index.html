@@ -159,7 +159,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     // pysakit: valitut pysäkit (tunnus kuten 'H0123', koko nimi tai gtfsId). Tyhjä [] = kaikki 'sade' metrin säteellä olevat pysäkit.
     // linjat: valitut linjat, esim. ['4','5']. Tyhjä [] = kaikki linjat.
     // suunta: valinnainen. Näytetään vain bussit, jotka pysähtyvät myöhemmin pysäkillä, jonka nimessä on tämä sana (esim. 'Kauppatori'). Tyhjä '' = pois.
-    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, otsikko: 'Bussit torille ja trioon', valinnat: [{ pysakki: 'Rykmentinkatu P', linja: '3', nimi: 'Tori' }, { pysakki: 'Rykmentinkatu P', linja: '32', nimi: 'Trio' }, { pysakki: 'Kasarmikatu I', linja: '96' }], linjat: [], suunta: '', suuntaNimi: '', maara: 30, paivitysSek: 45 },
+    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, otsikko: 'Bussit torille ja trioon', valinnat: [{ pysakki: 'Rykmentinkatu P', linja: '3', nimi: 'Tori' }, { pysakki: 'Rykmentinkatu P', linja: '32', nimi: 'Trio' }, { pysakki: 'Kasarmikatu I', linja: '96', nimi: 'Tori' }], linjat: [], suunta: '', suuntaNimi: '', maara: 30, paivitysSek: 45 },
 
     // Uutiset: pois käytöstä (paalla: false). Jos haluat takaisin, vaihda true. Syötteen voi vaihtaa mihin tahansa RSS-osoitteeseen.
     uutiset:  { paalla: false, syote: 'https://feeds.yle.fi/uutiset/v1/majorHeadlines/YLE_UUTISET.rss', maara: 4, paivitysMin: 10 },
@@ -218,7 +218,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   var stationsNext = 0, stationsDone = false;
 
   // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
-  var BUILD = '20261213-1302';
+  var BUILD = '20261213-1303';
   var startedAt = Date.now(), lastCheck = Date.now();
   function checkUpdate() {
     request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
