@@ -37,6 +37,10 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
 #cols { flex: 1; display: flex; min-height: 0; }
 .col { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .col + .col { margin-left: .9rem; }
+#colTrains { flex: 1; }
+#colBuses { flex: 1.7; flex-direction: row; }
+#colBuses .panel { min-width: 0; }
+#colBuses .panel + .panel { margin-left: .9rem; }
 .panel { background: #121922; border-radius: .9rem; padding: .75rem 1.1rem; margin-bottom: .75rem; overflow: hidden; min-height: 0; }
 .grow { flex: 1; }
 .panel h2 { font-size: .9rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #6f8399;
@@ -84,7 +88,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   #nowTemp { font-size: 4rem; }
   #nowInfo { font-size: 1.05rem; }
   #cols { flex-direction: column; }
-  .col { flex: 1 1 0; }
+  .col, #colTrains, #colBuses { flex: 1 1 0; }
   .col + .col { margin-left: 0; }
 }
 </style>
@@ -113,6 +117,10 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
         <div class="panel grow" id="pBuses">
           <h2><span id="bTitle">Bussit</span><span class="upd" id="uBuses"></span></h2>
           <div id="buses"><div class="empty">Ladataan…</div></div>
+        </div>
+        <div class="panel grow" id="pBuses2">
+          <h2><span id="bTitle2">Bussit</span><span class="upd" id="uBuses2"></span></h2>
+          <div id="buses2"><div class="empty">Ladataan…</div></div>
         </div>
       </div>
     </div>
@@ -149,12 +157,13 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     //   'lat'/'lon': koordinaatit suoraan; muuten käytetään yllä olevaa paikan lat/lon-arvoa
     // Avaimen, osoitteen ja pysäkit voi antaa myös sivun osoitteessa (?avain=...&osoite=...&pysakit=...),
     // jolloin ne eivät jää julkiseen tiedostoon.
-    // otsikko: bussipaneelin otsikko.
+    // otsikko: bussipaneelin otsikko (kun ryhmiä ei ole).
+    // ryhmat: jakaa bussit kahteen paneeliin. 'nimi' on sama kuin valinnat-kohdan 'nimi', 'otsikko' on paneelin otsikko. Tyhjä [] = yksi paneeli.
     // valinnat: tarkka valinta pysäkki + linja -pareina, esim. { pysakki: 'Rykmentinkatu P', linja: '3', nimi: 'Tori' }. 'nimi' (valinnainen) näytetään määränpäänä. Linjoja voi olla useita pilkulla: '4,5'. Tyhjä [] = ei käytössä.
     // pysakit: valitut pysäkit (tunnus kuten 'H0123', koko nimi tai gtfsId). Tyhjä [] = kaikki 'sade' metrin säteellä olevat pysäkit.
     // linjat: valitut linjat, esim. ['4','5']. Tyhjä [] = kaikki linjat.
     // suunta: valinnainen. Näytetään vain bussit, jotka pysähtyvät myöhemmin pysäkillä, jonka nimessä on tämä sana (esim. 'Kauppatori'). Tyhjä '' = pois.
-    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, otsikko: 'Bussit torille ja trioon', valinnat: [{ pysakki: 'Rykmentinkatu P', linja: '3', nimi: 'Tori' }, { pysakki: 'Rykmentinkatu P', linja: '32', nimi: 'Trio' }, { pysakki: 'Kasarmikatu I', linja: '96', nimi: 'Tori' }], linjat: [], suunta: '', suuntaNimi: '', maara: 30, paivitysSek: 45 },
+    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, otsikko: 'Bussit', ryhmat: [{ nimi: 'Tori', otsikko: 'Bussit torille' }, { nimi: 'Trio', otsikko: 'Bussit trioon' }], valinnat: [{ pysakki: 'Rykmentinkatu P', linja: '3', nimi: 'Tori' }, { pysakki: 'Rykmentinkatu P', linja: '32', nimi: 'Trio' }, { pysakki: 'Kasarmikatu I', linja: '96', nimi: 'Tori' }], linjat: [], suunta: '', suuntaNimi: '', maara: 30, paivitysSek: 45 },
 
     // Uutiset: pois käytöstä (paalla: false). Jos haluat takaisin, vaihda true. Syötteen voi vaihtaa mihin tahansa RSS-osoitteeseen.
     uutiset:  { paalla: false, syote: 'https://feeds.yle.fi/uutiset/v1/majorHeadlines/YLE_UUTISET.rss', maara: 4, paivitysMin: 10 },
@@ -183,6 +192,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
         vo.push(c > 0 ? { pysakki: vv[x].substring(0, c), linja: vv[x].substring(c + 1) } : { pysakki: vv[x], linja: '' });
       }
       CONFIG.bussit.valinnat = vo;
+      CONFIG.bussit.ryhmat = [];
     }
     if (p.sade) { CONFIG.bussit.sade = parseInt(p.sade, 10) || CONFIG.bussit.sade; }
   })();
@@ -209,7 +219,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   var stationsNext = 0, stationsDone = false;
 
   // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
-  var BUILD = '20261213-1304';
+  var BUILD = '20261213-1321';
   var startedAt = Date.now(), lastCheck = Date.now();
   function checkUpdate() {
     request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
@@ -514,6 +524,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
             out.push({
               line: st.trip && st.trip.route ? st.trip.route.shortName : '',
               head: label || st.headsign || '',
+              label: label,
               stop: stops[i].name,
               time: (st.serviceDay + st.realtimeDeparture) * 1000,
               sched: (st.serviceDay + st.scheduledDeparture) * 1000,
@@ -523,9 +534,9 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
         }
         out.sort(function (a, c) { return a.time - c.time; });
         data.buses = out;
-        renderBuses(); setStatus('uBuses', 'buses', true); cb(true);
-      } catch (e) { setStatus('uBuses', 'buses', false); cb(false); }
-    }, function () { setStatus('uBuses', 'buses', false); cb(false); });
+        renderBuses(); setStatus('uBuses', 'buses', true); setStatus('uBuses2', 'buses', true); cb(true);
+      } catch (e) { setStatus('uBuses', 'buses', false); setStatus('uBuses2', 'buses', false); cb(false); }
+    }, function () { setStatus('uBuses', 'buses', false); setStatus('uBuses2', 'buses', false); cb(false); });
   }
   var geo = { addr: null, lat: null, lon: null };
   function geocode(b, ok, fail) {
@@ -542,32 +553,40 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   }
   function loadBuses(cb) {
     var b = CONFIG.bussit;
-    function bad() { setStatus('uBuses', 'buses', false); cb(false); }
+    function bad() { setStatus('uBuses', 'buses', false); setStatus('uBuses2', 'buses', false); cb(false); }
     if (b.pysakit && b.pysakit.length) { fetchBuses(cb, 0, 0); }
     else if (b.osoite) { geocode(b, function (la, lo) { fetchBuses(cb, la, lo); }, bad); }
     else { fetchBuses(cb, b.lat !== null ? b.lat : CONFIG.lat, b.lon !== null ? b.lon : CONFIG.lon); }
   }
   function renderBuses() {
-    var box = $('buses'), list = data.buses;
+    var list = data.buses, groups = CONFIG.bussit.ryhmat || [], n = groups.length > 1 ? 2 : 1, g, i;
     if (!list) { return; }
-    clear(box);
-    var now = Date.now(), shown = 0, max = CONFIG.bussit.maara;
-    for (var i = 0; i < list.length && shown < max; i++) {
-      var b = list[i];
-      if (b.time < now - 30000) { continue; }
-      var row = el('div', 'row');
-      row.appendChild(el('div', 'pill p-b', b.line));
-      row.appendChild(el('div', 'dest', b.head));
-      row.appendChild(el('div', 'meta', b.stop));
-      var mins = Math.round((b.time - now) / 60000);
-      var w = el('div', 'when');
-      w.appendChild(el('span', b.rt ? 'rt' : null, mins <= 0 ? 'nyt' : (mins < 15 ? mins + ' min' : clockDay(b.time))));
-      row.appendChild(w);
-      box.appendChild(row);
-      shown++;
+    var now = Date.now(), max = CONFIG.bussit.maara;
+    for (g = 0; g < n; g++) {
+      var box = $(g ? 'buses2' : 'buses'), shown = 0;
+      clear(box);
+      for (i = 0; i < list.length && shown < max; i++) {
+        var b = list[i];
+        if (b.time < now - 30000) { continue; }
+        if (n > 1 && b.label !== groups[g].nimi) { continue; }
+        var row = el('div', 'row');
+        row.appendChild(el('div', 'pill p-b', b.line));
+        if (n > 1) { // paneelin otsikko kertoo jo määränpään: näytetään pysäkki
+          row.appendChild(el('div', 'dest', b.stop));
+        } else {
+          row.appendChild(el('div', 'dest', b.head));
+          row.appendChild(el('div', 'meta', b.stop));
+        }
+        var mins = Math.round((b.time - now) / 60000);
+        var w = el('div', 'when');
+        w.appendChild(el('span', b.rt ? 'rt' : null, mins <= 0 ? 'nyt' : (mins < 15 ? mins + ' min' : clockDay(b.time))));
+        row.appendChild(w);
+        box.appendChild(row);
+        shown++;
+      }
+      if (!shown) { box.appendChild(el('div', 'empty', 'Ei lähtöjä lähiaikoina')); }
+      fitRows(box);
     }
-    if (!shown) { box.appendChild(el('div', 'empty', 'Ei lähtöjä lähiaikoina')); }
-    fitRows(box);
   }
 
   /* ---------- uutiset (RSS) ---------- */
@@ -627,7 +646,14 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   show('pHours', CONFIG.saa.paalla);
   show('colTrains', CONFIG.junat.paalla); show('colBuses', busesOn());
   show('newsPanel', CONFIG.uutiset.paalla);
-  $('bTitle').textContent = CONFIG.bussit.otsikko || ('Bussit' + (CONFIG.bussit.suunta && CONFIG.bussit.suuntaNimi ? ' → ' + CONFIG.bussit.suuntaNimi : ''));
+  var bGroups = CONFIG.bussit.ryhmat || [];
+  if (bGroups.length > 1) {
+    $('bTitle').textContent = bGroups[0].otsikko; $('bTitle2').textContent = bGroups[1].otsikko;
+    $('uBuses').style.display = 'none'; // tilarivi vain oikeassa paneelissa
+  } else {
+    $('bTitle').textContent = CONFIG.bussit.otsikko || ('Bussit' + (CONFIG.bussit.suunta && CONFIG.bussit.suuntaNimi ? ' → ' + CONFIG.bussit.suuntaNimi : ''));
+    show('pBuses2', false);
+  }
   $('tTitle').textContent = 'Junat · ' + (CONFIG.junat.nimi || CONFIG.junat.asema) + (CONFIG.junat.suuntaNimi ? ' → ' + CONFIG.junat.suuntaNimi : '');
   if (!CONFIG.saa.paalla) { $('now').style.display = 'none'; }
 
