@@ -143,7 +143,8 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     saa:      { paalla: true, paivitysMin: 10 },
 
     // Junat: Digitraffic (ei avainta). Aseman lyhenne: Lahti = LH, Helsinki = HKI, Tampere = TPE, Kouvola = KV
-    junat:    { paalla: true, asema: 'LH', nimi: 'Lahti', maara: 30, paivitysSek: 60 },
+    // suunta: näytetään vain junat, jotka ovat matkalla jollekin näistä asemoista (Lahden jälkeen). Tyhjä [] = kaikki junat.
+    junat:    { paalla: true, asema: 'LH', nimi: 'Lahti', suunta: ['HKI', 'PSL'], suuntaNimi: 'Helsinki', maara: 30, paivitysSek: 60 },
 
     // Bussit: Digitransit (Lahti kuuluu Waltti-alueeseen). Vaatii ilmaisen API-avaimen, katso ohje.
     // Kun 'avain' on tyhjä, bussipaneeli ei näy lainkaan.
@@ -202,7 +203,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   var stationsNext = 0, stationsDone = false;
 
   // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
-  var BUILD = '20261213-1227';
+  var BUILD = '20261213-1229';
   var startedAt = Date.now(), lastCheck = Date.now();
   function checkUpdate() {
     request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
@@ -353,17 +354,25 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   function loadTrains(cb) {
     var t = CONFIG.junat;
     var url = 'https://rata.digitraffic.fi/api/v1/live-trains/station/' + encodeURIComponent(t.asema) +
-      '?arrived_trains=0&arriving_trains=0&departed_trains=0&departing_trains=30&include_nonstopping=false' +
+      '?arrived_trains=0&arriving_trains=0&departed_trains=0&departing_trains=45&include_nonstopping=false' +
       '&train_categories=Commuter,Long-distance';
     request('GET', url, null, null, function (txt) {
       try {
-        var arr = JSON.parse(txt), out = [], codes = [], i, r;
+        var arr = JSON.parse(txt), out = [], codes = [], i, r, q, k, depIdx;
         for (i = 0; i < arr.length; i++) {
           var tr = arr[i], rows = tr.timeTableRows || [], dep = null;
+          depIdx = -1;
           for (r = 0; r < rows.length; r++) {
-            if (rows[r].stationShortCode === t.asema && rows[r].type === 'DEPARTURE') { dep = rows[r]; break; }
+            if (rows[r].stationShortCode === t.asema && rows[r].type === 'DEPARTURE') { dep = rows[r]; depIdx = r; break; }
           }
           if (!dep || dep.commercialStop === false) { continue; }
+          if (t.suunta && t.suunta.length) { // vain junat, jotka jatkavat Lahden jälkeen valittuun suuntaan
+            var toward = false;
+            for (q = depIdx + 1; q < rows.length && !toward; q++) {
+              for (k = 0; k < t.suunta.length; k++) { if (rows[q].stationShortCode === t.suunta[k]) { toward = true; break; } }
+            }
+            if (!toward) { continue; }
+          }
           var sched = Date.parse(dep.scheduledTime);
           var est = Date.parse(dep.actualTime || dep.liveEstimateTime || dep.scheduledTime);
           if (isNaN(est) || isNaN(sched)) { continue; }
@@ -558,7 +567,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   show('pHours', CONFIG.saa.paalla);
   show('colTrains', CONFIG.junat.paalla); show('colBuses', busesOn());
   show('newsPanel', CONFIG.uutiset.paalla);
-  $('tTitle').textContent = 'Junat · ' + (CONFIG.junat.nimi || CONFIG.junat.asema);
+  $('tTitle').textContent = 'Junat · ' + (CONFIG.junat.nimi || CONFIG.junat.asema) + (CONFIG.junat.suuntaNimi ? ' → ' + CONFIG.junat.suuntaNimi : '');
   if (!CONFIG.saa.paalla) { $('now').style.display = 'none'; }
 
   function startRun(m) {
