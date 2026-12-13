@@ -154,8 +154,10 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     //   'lat'/'lon': koordinaatit suoraan; muuten käytetään yllä olevaa paikan lat/lon-arvoa
     // Avaimen, osoitteen ja pysäkit voi antaa myös sivun osoitteessa (?avain=...&osoite=...&pysakit=...),
     // jolloin ne eivät jää julkiseen tiedostoon.
-    // suunta: näytetään vain bussit, jotka pysähtyvät myöhemmin pysäkillä, jonka nimessä on tämä sana. Tyhjä '' = kaikki bussit.
-    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, suunta: 'Kauppatori', suuntaNimi: 'Kauppatori', maara: 30, paivitysSek: 45 },
+    // pysakit: valitut pysäkit (tunnus kuten 'H0123', koko nimi tai gtfsId). Tyhjä [] = kaikki 'sade' metrin säteellä olevat pysäkit.
+    // linjat: valitut linjat, esim. ['4','5']. Tyhjä [] = kaikki linjat.
+    // suunta: valinnainen. Näytetään vain bussit, jotka pysähtyvät myöhemmin pysäkillä, jonka nimessä on tämä sana (esim. 'Kauppatori'). Tyhjä '' = pois.
+    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, linjat: [], suunta: '', suuntaNimi: '', maara: 30, paivitysSek: 45 },
 
     // Uutiset: pois käytöstä (paalla: false). Jos haluat takaisin, vaihda true. Syötteen voi vaihtaa mihin tahansa RSS-osoitteeseen.
     uutiset:  { paalla: false, syote: 'https://feeds.yle.fi/uutiset/v1/majorHeadlines/YLE_UUTISET.rss', maara: 4, paivitysMin: 10 },
@@ -176,6 +178,8 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     if (p.avain) { CONFIG.bussit.avain = p.avain; }
     if (p.osoite) { CONFIG.bussit.osoite = p.osoite; }
     if (p.pysakit) { CONFIG.bussit.pysakit = p.pysakit.split(','); }
+    if (p.linjat) { CONFIG.bussit.linjat = p.linjat.split(','); }
+    if (p.sade) { CONFIG.bussit.sade = parseInt(p.sade, 10) || CONFIG.bussit.sade; }
   })();
 
   var DAYS_LONG = ['sunnuntai', 'maanantai', 'tiistai', 'keskiviikko', 'torstai', 'perjantai', 'lauantai'];
@@ -204,7 +208,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   var stationsNext = 0, stationsDone = false;
 
   // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
-  var BUILD = '20261213-1233';
+  var BUILD = '20261213-1234';
   var startedAt = Date.now(), lastCheck = Date.now();
   function checkUpdate() {
     request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
@@ -431,12 +435,16 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     var pat = b.suunta ? ' patterns{code stops{gtfsId name}}' : '';
     var tp = b.suunta ? 'trip{route{shortName} pattern{code}}' : 'trip{route{shortName}}';
     var f = 'gtfsId name code' + pat + ' stoptimesWithoutPatterns(numberOfDepartures: 8){scheduledDeparture realtimeDeparture realtime serviceDay headsign ' + tp + '}';
-    if (b.pysakit && b.pysakit.length) {
-      var ids = [];
-      for (var i = 0; i < b.pysakit.length; i++) { ids.push(JSON.stringify(b.pysakit[i])); }
-      return '{stops(ids:[' + ids.join(',') + ']){' + f + '}}';
+    return '{stopsByRadius(lat:' + la + ',lon:' + lo + ',radius:' + b.sade + ',first:40){edges{node{stop{' + f + '}}}}}';
+  }
+  function inList(list, vals) { // onko jokin arvoista (pieninä kirjaimina) listalla
+    var k, v, n;
+    for (k = 0; k < list.length; k++) {
+      v = String(list[k]).replace(/^\s+|\s+$/g, '').toLowerCase();
+      if (!v) { continue; }
+      for (n = 0; n < vals.length; n++) { if (v === String(vals[n] || '').toLowerCase()) { return true; } }
     }
-    return '{stopsByRadius(lat:' + la + ',lon:' + lo + ',radius:' + b.sade + ',first:20){edges{node{stop{' + f + '}}}}}';
+    return false;
   }
   function fetchBuses(cb, la, lo) {
     var b = CONFIG.bussit;
@@ -451,6 +459,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
         var out = [];
         for (i = 0; i < stops.length; i++) {
           if (!stops[i]) { continue; }
+          if (b.pysakit && b.pysakit.length && !inList(b.pysakit, [stops[i].code, stops[i].gtfsId, stops[i].name])) { continue; }
           var sts = stops[i].stoptimesWithoutPatterns || [];
           // Suunta: mitkä linjakuviot (pattern) jatkavat tältä pysäkiltä myöhemmin haluttuun paikkaan
           var okPat = null;
@@ -471,6 +480,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
           for (s = 0; s < sts.length; s++) {
             var st = sts[s];
             if (okPat && !(st.trip && st.trip.pattern && okPat[st.trip.pattern.code])) { continue; }
+            if (b.linjat && b.linjat.length && !inList(b.linjat, [st.trip && st.trip.route ? st.trip.route.shortName : ''])) { continue; }
             out.push({
               line: st.trip && st.trip.route ? st.trip.route.shortName : '',
               head: st.headsign || '',
