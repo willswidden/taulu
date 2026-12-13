@@ -22,14 +22,13 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   -webkit-user-select: none; -webkit-touch-callout: none; }
 #app { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; padding: .9rem 1.25rem .6rem; }
 
-/* Ylärivi: päivämäärä ja nykyinen sää */
-#top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 7.2rem; }
-#date { font-size: 2.6rem; font-weight: 300; color: #c4d0de; }
-#date::first-letter { text-transform: uppercase; }
-#now { display: flex; align-items: center; }
-#nowIcon { font-size: 4.4rem; line-height: 1; margin-right: .9rem; }
-#nowTemp { font-size: 5.2rem; font-weight: 200; line-height: 1; }
-#nowInfo { font-size: 1.25rem; color: #9fb0c3; margin-left: 1.2rem; line-height: 1.55; }
+/* Sää: nyt vasemmalla, seuraavat 24 h samalla rivillä oikealla */
+#pHours { flex: none; position: relative; display: flex; align-items: center; padding: 1rem 1.1rem .5rem; }
+#now { flex: none; display: flex; align-items: center; margin-right: 1.1rem; padding-right: 1.1rem; border-right: 1px solid #1d2733; }
+#nowIcon { font-size: 3.2rem; line-height: 1; margin-right: .6rem; }
+#nowTemp { font-size: 3.8rem; font-weight: 200; line-height: 1; }
+#nowInfo { font-size: 1rem; color: #9fb0c3; margin-left: .9rem; line-height: 1.5; }
+#uWeather { position: absolute; top: .25rem; right: .8rem; font-size: .65rem; }
 #nowInfo b { color: #e9eff6; font-weight: 600; }
 
 /* Keskiosa */
@@ -47,12 +46,12 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
 .empty { color: #5f7287; font-size: 1.15rem; padding-top: .4rem; }
 
 /* Tuntiennuste */
-#hours { display: flex; }
+#hours { flex: 1; display: flex; min-width: 0; }
 .hr { flex: 1; text-align: center; }
-.hr .h { font-size: 1rem; color: #7d90a6; }
-.hr .i { font-size: 2rem; line-height: 1.3; }
-.hr .t { font-size: 1.3rem; font-weight: 600; }
-.hr .p { font-size: .85rem; color: #5aa9e6; height: 1.1rem; }
+.hr .h { font-size: .85rem; color: #7d90a6; }
+.hr .i { font-size: 1.7rem; line-height: 1.3; }
+.hr .t { font-size: 1.15rem; font-weight: 600; }
+.hr .p { font-size: .75rem; color: #5aa9e6; height: 1rem; }
 
 /* Junat, bussit, uutiset */
 .row { display: flex; align-items: center; height: 1.7rem; font-size: .95rem; white-space: nowrap; }
@@ -79,11 +78,11 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
 
 /* Pystytila: sarakkeet allekkain */
 @media (orientation: portrait) {
-  #top { height: 6rem; }
-  #date { font-size: 2rem; }
-  #nowIcon { font-size: 3.4rem; margin-right: .6rem; }
-  #nowTemp { font-size: 4.2rem; }
-  #nowInfo { font-size: 1.05rem; margin-left: .8rem; }
+  #pHours { flex-direction: column; align-items: stretch; }
+  #now { margin: 0 0 .5rem; padding: 0 0 .5rem; border-right: 0; border-bottom: 1px solid #1d2733; }
+  #nowIcon { font-size: 3.2rem; }
+  #nowTemp { font-size: 4rem; }
+  #nowInfo { font-size: 1.05rem; }
   #cols { flex-direction: column; }
   .col { flex: 1 1 0; }
   .col + .col { margin-left: 0; }
@@ -93,18 +92,14 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
 <body>
 <div id="ver"></div>
 <div id="app">
-  <div id="top">
-    <div id="date"></div>
-    <div id="now">
-      <div id="nowIcon"></div>
-      <div id="nowTemp"></div>
-      <div id="nowInfo"></div>
-    </div>
-  </div>
-
   <div id="main">
     <div class="panel" id="pHours">
-      <h2><span>Seuraavat tunnit</span><span class="upd" id="uWeather"></span></h2>
+      <span class="upd" id="uWeather"></span>
+      <div id="now">
+        <div id="nowIcon"></div>
+        <div id="nowTemp"></div>
+        <div id="nowInfo"></div>
+      </div>
       <div id="hours"><div class="empty">Ladataan…</div></div>
     </div>
     <div id="cols">
@@ -192,10 +187,6 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     if (p.sade) { CONFIG.bussit.sade = parseInt(p.sade, 10) || CONFIG.bussit.sade; }
   })();
 
-  var DAYS_LONG = ['sunnuntai', 'maanantai', 'tiistai', 'keskiviikko', 'torstai', 'perjantai', 'lauantai'];
-  var MONTHS = ['tammikuuta', 'helmikuuta', 'maaliskuuta', 'huhtikuuta', 'toukokuuta', 'kesäkuuta',
-                'heinäkuuta', 'elokuuta', 'syyskuuta', 'lokakuuta', 'marraskuuta', 'joulukuuta'];
-
   // WMO-säätilakoodit
   var WMO = {
     0: ['☀️', 'Selkeää'], 1: ['🌤', 'Melko selkeää'], 2: ['⛅', 'Puolipilvistä'], 3: ['☁️', 'Pilvistä'],
@@ -218,7 +209,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   var stationsNext = 0, stationsDone = false;
 
   // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
-  var BUILD = '20261213-1303';
+  var BUILD = '20261213-1304';
   var startedAt = Date.now(), lastCheck = Date.now();
   function checkUpdate() {
     request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
@@ -286,12 +277,6 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
       n.className = 'upd err';
       n.textContent = '⚠ ei yhteyttä' + (lastOk[key] ? ' · viimeksi ' + hhmm(new Date(lastOk[key])) : '');
     }
-  }
-
-  /* ---------- kello ---------- */
-  function tickClock() {
-    var d = new Date();
-    $('date').textContent = DAYS_LONG[d.getDay()] + ' ' + d.getDate() + '. ' + MONTHS[d.getMonth()];
   }
 
   /* ---------- sää (Open-Meteo) ---------- */
@@ -661,8 +646,6 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   }
 
   $('ver').textContent = 'v' + BUILD.substring(4);
-  tickClock();
-  setInterval(tickClock, 2000);
   tick();
   setInterval(tick, 10000);
 })();
