@@ -22,18 +22,20 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   -webkit-user-select: none; -webkit-touch-callout: none; }
 #app { position: fixed; top: 0; left: 0; right: 0; bottom: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 
-/* Sää: nyt vasemmalla, seuraavat 24 h samalla rivillä oikealla */
-#pHours { flex: none; position: relative; display: flex; align-items: center; padding: 1rem 1.1rem .5rem; }
-#now { flex: none; display: flex; align-items: center; margin-right: 1.1rem; padding-right: 1.1rem; border-right: 1px solid #1d2733; }
-#nowIcon { font-size: 3.2rem; line-height: 1; margin-right: .6rem; }
-#nowTemp { font-size: 3.8rem; font-weight: 200; line-height: 1; }
-#nowInfo { font-size: 1rem; color: #9fb0c3; margin-left: .9rem; line-height: 1.5; }
-#uWeather { position: absolute; top: .25rem; right: .8rem; font-size: .65rem; }
-#nowInfo b { color: #e9eff6; font-weight: 600; }
+/* Sivu 1: iso sää */
+#pHours { flex: 1; position: relative; display: flex; flex-direction: column; justify-content: space-around; padding: 2.2rem 1.5rem 3rem; }
+#now { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; }
+#nowIcon { font-size: 12rem; line-height: 1; margin-right: 1.5rem; }
+#nowTemp { font-size: 14rem; font-weight: 200; line-height: 1; }
+#nowInfo { font-size: 1.7rem; color: #9fb0c3; margin-left: 2.5rem; line-height: 1.6; }
+#nowInfo b { color: #e9eff6; font-weight: 600; font-size: 2.3rem; }
+#uWeather { position: absolute; top: .7rem; right: 1.1rem; font-size: .8rem; }
+#wsrc { position: absolute; left: 1.1rem; bottom: .6rem; font-size: .7rem; color: #3f4f61; }
+#hint { position: absolute; left: 0; right: 0; bottom: .6rem; text-align: center; font-size: .85rem; color: #4e6075; }
 
 /* Keskiosa */
 #main { height: 100%; display: flex; flex-direction: column; padding: 1.3rem 1.25rem .6rem; }
-#pHours { flex: none; }
+#page2 { height: 100%; display: flex; flex-direction: column; padding: 1.3rem 1.25rem .6rem; }
 #cols { flex: 1; display: flex; min-height: 0; }
 .col { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .col + .col { margin-left: .9rem; }
@@ -50,12 +52,12 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
 .empty { color: #5f7287; font-size: 1.15rem; padding-top: .4rem; }
 
 /* Tuntiennuste */
-#hours { flex: 1; display: flex; min-width: 0; }
+#hours { flex: none; display: flex; min-width: 0; padding-top: 1.4rem; border-top: 1px solid #1d2733; }
 .hr { flex: 1; text-align: center; }
-.hr .h { font-size: .85rem; color: #7d90a6; }
-.hr .i { font-size: 1.7rem; line-height: 1.3; }
-.hr .t { font-size: 1.15rem; font-weight: 600; }
-.hr .p { font-size: .75rem; color: #5aa9e6; height: 1rem; }
+.hr .h { font-size: 1.4rem; color: #7d90a6; }
+.hr .i { font-size: 4rem; line-height: 1.3; }
+.hr .t { font-size: 2.2rem; font-weight: 600; }
+.hr .p { font-size: 1.1rem; color: #5aa9e6; height: 1.5rem; }
 
 /* Junat, bussit, uutiset */
 .row { display: flex; align-items: center; height: 1.7rem; font-size: .95rem; white-space: nowrap; }
@@ -82,11 +84,9 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
 
 /* Pystytila: sarakkeet allekkain */
 @media (orientation: portrait) {
-  #pHours { flex-direction: column; align-items: stretch; }
-  #now { margin: 0 0 .5rem; padding: 0 0 .5rem; border-right: 0; border-bottom: 1px solid #1d2733; }
-  #nowIcon { font-size: 3.2rem; }
-  #nowTemp { font-size: 4rem; }
-  #nowInfo { font-size: 1.05rem; }
+  #nowInfo { flex-basis: 100%; margin: 1.5rem 0 0; text-align: center; }
+  #hours { flex-wrap: wrap; }
+  .hr { flex: 0 0 16.6667%; margin-bottom: 1.4rem; }
   #cols { flex-direction: column; }
   .col, #colTrains, #colBuses { flex: 1 1 0; }
   .col + .col { margin-left: 0; }
@@ -105,7 +105,12 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
         <div id="nowInfo"></div>
       </div>
       <div id="hours"><div class="empty">Ladataan…</div></div>
+      <div id="wsrc"></div>
+      <div id="hint">▲ Aikataulut ja uutiset: vedä ylös</div>
     </div>
+  </div>
+
+  <div id="page2">
     <div id="cols">
       <div class="col" id="colTrains">
         <div class="panel grow" id="pTrains">
@@ -143,11 +148,13 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     lon: 25.6612,
     aikavyohyke: 'Europe/Helsinki',
 
-    saa:      { paalla: true, paivitysMin: 10 },
+    // Sää: 'lahde' on 'yr' (Yr / Norjan ilmatieteen laitos) tai 'open-meteo'. Jos Yr ei vastaa, käytetään automaattisesti Open-Metea.
+    // Yr:n ehdot vaativat vähintään 30 min välin Pohjoismaiden ennusteen hakuun, siksi päivitysväli on 35 min.
+    saa:      { paalla: true, lahde: 'yr', paivitysMin: 35 },
 
     // Junat: Digitraffic (ei avainta). Aseman lyhenne: Lahti = LH, Helsinki = HKI, Tampere = TPE, Kouvola = KV
     // suunta: näytetään vain junat, jotka ovat matkalla jollekin näistä asemoista (Lahden jälkeen). Tyhjä [] = kaikki junat.
-    junat:    { paalla: true, asema: 'LH', nimi: 'Lahti', suunta: ['HKI', 'PSL'], suuntaNimi: 'Helsinki', maara: 30, paivitysSek: 60 },
+    junat:    { paalla: true, asema: 'LH', nimi: 'Lahti', suunta: ['HKI', 'PSL'], suuntaNimi: 'Helsinki', maara: 40, paivitysSek: 60 },
 
     // Bussit: Digitransit (Lahti kuuluu Waltti-alueeseen). Vaatii ilmaisen API-avaimen, katso ohje.
     // Kun 'avain' on tyhjä, bussipaneeli ei näy lainkaan.
@@ -163,7 +170,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     // pysakit: valitut pysäkit (tunnus kuten 'H0123', koko nimi tai gtfsId). Tyhjä [] = kaikki 'sade' metrin säteellä olevat pysäkit.
     // linjat: valitut linjat, esim. ['4','5']. Tyhjä [] = kaikki linjat.
     // suunta: valinnainen. Näytetään vain bussit, jotka pysähtyvät myöhemmin pysäkillä, jonka nimessä on tämä sana (esim. 'Kauppatori'). Tyhjä '' = pois.
-    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, otsikko: 'Bussit', ryhmat: [{ nimi: 'Tori', otsikko: 'Bussit torille' }, { nimi: 'Trio', otsikko: 'Bussit trioon' }], valinnat: [{ pysakki: 'Rykmentinkatu P', linja: '3', nimi: 'Tori' }, { pysakki: 'Rykmentinkatu P', linja: '32', nimi: 'Trio' }, { pysakki: 'Kasarmikatu I', linja: '96', nimi: 'Tori' }], linjat: [], suunta: '', suuntaNimi: '', maara: 30, paivitysSek: 45 },
+    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, otsikko: 'Bussit', ryhmat: [{ nimi: 'Tori', otsikko: 'Bussit torille' }, { nimi: 'Trio', otsikko: 'Bussit trioon' }], valinnat: [{ pysakki: 'Rykmentinkatu P', linja: '3', nimi: 'Tori' }, { pysakki: 'Rykmentinkatu P', linja: '32', nimi: 'Trio' }, { pysakki: 'Kasarmikatu I', linja: '96', nimi: 'Tori' }], linjat: [], suunta: '', suuntaNimi: '', maara: 40, paivitysSek: 45 },
 
     // Uutiset: näkyvät ruudun alapuolella, vierittämällä (paalla: false = pois). Syötteen voi vaihtaa mihin tahansa RSS-osoitteeseen.
     uutiset:  { paalla: true, syote: 'https://feeds.yle.fi/uutiset/v1/majorHeadlines/YLE_UUTISET.rss', maara: 12, paivitysMin: 10 },
@@ -220,7 +227,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   var stationsNext = 0, stationsDone = false;
 
   // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
-  var BUILD = '20261213-1329';
+  var BUILD = '20261213-1620';
   var startedAt = Date.now(), lastCheck = Date.now();
   function checkUpdate() {
     request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
@@ -290,7 +297,8 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     }
   }
 
-  /* ---------- sää (Open-Meteo) ---------- */
+  /* ---------- sää (Yr / MET Norway, varalla Open-Meteo) ---------- */
+  // Kaikki lähteet muunnetaan samaan muotoon: { src, hourly: [{ t (ms), icon, text, temp, wind, mm }] }
   function icon(code, isDay) {
     var w = WMO[code];
     var i = w ? w[0] : '❔';
@@ -299,48 +307,128 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     }
     return i;
   }
+  function yrSymbol(code) { // Yrin symbol_code -> [emoji, suomenkielinen teksti]
+    var c = String(code || ''), night = /_night$/.test(c), base = c.replace(/_(day|night|polartwilight)$/, '');
+    if (base === 'clearsky') { return night ? ['🌙', 'Selkeää'] : ['☀️', 'Selkeää']; }
+    if (base === 'fair') { return night ? ['🌙', 'Melko selkeää'] : ['🌤', 'Melko selkeää']; }
+    if (base === 'partlycloudy') { return night ? ['☁️', 'Puolipilvistä'] : ['⛅', 'Puolipilvistä']; }
+    if (base === 'cloudy') { return ['☁️', 'Pilvistä']; }
+    if (base === 'fog') { return ['🌫', 'Sumua']; }
+    var m = /^(light|heavy)?s?(rain|sleet|snow)(showers)?$/.exec(base.replace('andthunder', ''));
+    if (!m) { return ['❔', '']; }
+    var lv = m[1] || '', kind = m[2], sh = !!m[3];
+    if (base.indexOf('thunder') >= 0) { return ['⛈', sh ? 'Ukkoskuuroja' : 'Ukkosta']; }
+    var names = { rain: ['vesisadetta', 'sadekuuroja'], sleet: ['räntää', 'räntäkuuroja'], snow: ['lumisadetta', 'lumikuuroja'] };
+    var pre = lv === 'light' ? (sh ? 'heikkoja ' : 'heikkoa ') : (lv === 'heavy' ? (sh ? 'kovia ' : 'kovaa ') : '');
+    var txt = pre + names[kind][sh ? 1 : 0];
+    txt = txt.charAt(0).toUpperCase() + txt.substring(1);
+    var em = '🌨';
+    if (kind === 'rain') { em = (sh || lv === 'light') && !night ? '🌦' : '🌧'; }
+    else if (kind === 'snow' && lv === 'heavy') { em = '❄️'; }
+    return [em, txt];
+  }
+  function feels(t, ms) { // tuulen tuntuma (wind chill), kun on kylmä ja tuulee
+    var v = ms * 3.6;
+    if (t > 10 || v < 4.8) { return t; }
+    var p = Math.pow(v, 0.16);
+    return 13.12 + 0.6215 * t - 11.37 * p + 0.3965 * t * p;
+  }
+  function sunTimes(d, lat, lon) { // auringonnousu ja -lasku laitteen paikallisena kellonaikana, null jos ei nouse/laske
+    var R = Math.PI / 180, day0 = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    var N = Math.floor((day0 - Date.UTC(d.getFullYear(), 0, 0)) / 86400000), lh = lon / 15, res = [], k;
+    for (k = 0; k < 2; k++) {
+      var rising = k === 0, t = N + ((rising ? 6 : 18) - lh) / 24;
+      var M = 0.9856 * t - 3.289;
+      var L = M + 1.916 * Math.sin(M * R) + 0.020 * Math.sin(2 * M * R) + 282.634;
+      L = ((L % 360) + 360) % 360;
+      var RA = Math.atan(0.91764 * Math.tan(L * R)) / R;
+      RA = ((RA % 360) + 360) % 360;
+      RA = (RA + (Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90)) / 15;
+      var sinDec = 0.39782 * Math.sin(L * R), cosDec = Math.cos(Math.asin(sinDec));
+      var cosH = (Math.cos(90.833 * R) - sinDec * Math.sin(lat * R)) / (cosDec * Math.cos(lat * R));
+      if (cosH > 1 || cosH < -1) { return null; }
+      var H = (rising ? 360 - Math.acos(cosH) / R : Math.acos(cosH) / R) / 15;
+      var UT = (((H + RA - 0.06571 * t - 6.622 - lh) % 24) + 24) % 24;
+      res.push(hhmm(new Date(day0 + UT * 3600000)));
+    }
+    return res;
+  }
+  function parseLocal(s) { // 'YYYY-MM-DDTHH:MM' paikallisena aikana
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(s || '');
+    return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime() : NaN;
+  }
+  function parseYr(j) {
+    var ts = j.properties.timeseries, out = [], i, d, n1, sym, t, det;
+    for (i = 0; i < ts.length && out.length < 60; i++) {
+      d = ts[i].data; n1 = d && d.next_1_hours; t = Date.parse(ts[i].time);
+      if (!n1 || !n1.summary || isNaN(t)) { continue; } // tuntiaskeleet vain ensimmäisten ~60 h ajalta
+      det = d.instant.details;
+      sym = yrSymbol(n1.summary.symbol_code);
+      out.push({ t: t, icon: sym[0], text: sym[1], temp: det.air_temperature, wind: det.wind_speed || 0,
+                 mm: (n1.details && n1.details.precipitation_amount) || 0 });
+    }
+    if (!out.length) { throw new Error('empty'); }
+    return { src: 'yr', hourly: out };
+  }
+  function parseOpenMeteo(j) {
+    var h = j.hourly, out = [], i, t, wm;
+    for (i = 0; i < h.time.length; i++) {
+      t = parseLocal(h.time[i]);
+      if (isNaN(t)) { continue; }
+      wm = WMO[h.weather_code[i]] || ['❔', ''];
+      out.push({ t: t, icon: icon(h.weather_code[i], h.is_day ? h.is_day[i] : 1), text: wm[1], temp: h.temperature_2m[i],
+                 wind: h.wind_speed_10m ? h.wind_speed_10m[i] : 0, mm: h.precipitation ? h.precipitation[i] : 0 });
+    }
+    if (!out.length) { throw new Error('empty'); }
+    return { src: 'open-meteo', hourly: out };
+  }
   function loadWeather(cb) {
     var c = CONFIG;
-    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + c.lat + '&longitude=' + c.lon +
-      '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,is_day' +
-      '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
-      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset' +
-      '&wind_speed_unit=ms&forecast_days=2&timezone=' + encodeURIComponent(c.aikavyohyke);
-    request('GET', url, null, null, function (txt) {
-      try { data.weather = JSON.parse(txt); renderWeather(); setStatus('uWeather', 'weather', true);
-        if (data.trains) { renderTrains(); } if (data.buses) { renderBuses(); } // sääpaneelin koko voi muuttua: sovita rivit uudelleen
-        cb(true); }
-      catch (e) { setStatus('uWeather', 'weather', false); cb(false); }
-    }, function () { setStatus('uWeather', 'weather', false); cb(false); });
+    function good(norm) { data.weather = norm; renderWeather(); setStatus('uWeather', 'weather', true); cb(true); }
+    function bad() { setStatus('uWeather', 'weather', false); cb(false); }
+    function viaOpenMeteo() {
+      var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + c.lat + '&longitude=' + c.lon +
+        '&hourly=temperature_2m,weather_code,precipitation,wind_speed_10m,is_day' +
+        '&wind_speed_unit=ms&forecast_days=3&timezone=' + encodeURIComponent(c.aikavyohyke);
+      request('GET', url, null, null, function (txt) {
+        try { good(parseOpenMeteo(JSON.parse(txt))); } catch (e) { bad(); }
+      }, bad);
+    }
+    if (c.saa.lahde === 'yr') {
+      // Yr vaatii enintään 4 desimaalia; selain lisää Origin-otsakkeen itse (ei muita otsakkeita, joten ei CORS-esikyselyä)
+      var url = 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=' + Number(c.lat).toFixed(4) + '&lon=' + Number(c.lon).toFixed(4);
+      request('GET', url, null, null, function (txt) {
+        try { good(parseYr(JSON.parse(txt))); } catch (e) { viaOpenMeteo(); }
+      }, viaOpenMeteo);
+    } else { viaOpenMeteo(); }
   }
   function renderWeather() {
-    var j = data.weather;
-    if (!j || !j.current) { return; }
-    var cur = j.current, w = WMO[cur.weather_code] || ['❔', ''];
-    $('nowIcon').textContent = icon(cur.weather_code, cur.is_day);
-    $('nowTemp').textContent = temp(cur.temperature_2m);
+    var w = data.weather;
+    if (!w || !w.hourly || !w.hourly.length) { return; }
+    var H = w.hourly, now = Date.now(), cur = 0, i, k;
+    for (i = 0; i < H.length; i++) { if (H[i].t <= now) { cur = i; } else { break; } }
+    var c = H[cur];
+    $('nowIcon').textContent = c.icon;
+    $('nowTemp').textContent = temp(c.temp);
     var info = $('nowInfo');
     clear(info);
-    var l1 = el('div'); l1.appendChild(el('b', null, w[1])); info.appendChild(l1);
-    info.appendChild(el('div', null, 'Tuntuu ' + temp(cur.apparent_temperature) + ' · Tuuli ' + num(cur.wind_speed_10m) + ' m/s'));
-    if (j.daily && j.daily.sunrise && j.daily.sunrise[0]) {
-      info.appendChild(el('div', null, 'Aurinko ' + j.daily.sunrise[0].substring(11, 16) + ' – ' + j.daily.sunset[0].substring(11, 16)));
-    }
+    var l1 = el('div'); l1.appendChild(el('b', null, c.text)); info.appendChild(l1);
+    info.appendChild(el('div', null, 'Tuntuu ' + temp(feels(c.temp, c.wind)) + ' · Tuuli ' + num(c.wind) + ' m/s'));
+    var sun = sunTimes(new Date(), CONFIG.lat, CONFIG.lon);
+    if (sun) { info.appendChild(el('div', null, 'Aurinko ' + sun[0] + ' – ' + sun[1])); }
+    $('wsrc').textContent = w.src === 'yr' ? 'Sääennuste: Yr, MET Norway (CC BY 4.0)' : 'Sääennuste: Open-Meteo.com';
 
-    // Tunnit: joka toinen tunti, 12 kpl
-    var h = j.hourly, hoursBox = $('hours'), i0 = 0, i, k;
+    // Seuraavat 24 h: joka toinen tunti, 12 kpl; sade = kahden tunnin summa (mm)
+    var hoursBox = $('hours');
     clear(hoursBox);
-    var curKey = String(cur.time).substring(0, 13);
-    for (i = 0; i < h.time.length; i++) { if (h.time[i].substring(0, 13) >= curKey) { i0 = i; break; } }
     for (k = 0; k < 12; k++) {
-      i = i0 + k * 2;
-      if (i >= h.time.length) { break; }
-      var cell = el('div', 'hr');
-      cell.appendChild(el('div', 'h', h.time[i].substring(11, 13)));
-      cell.appendChild(el('div', 'i', icon(h.weather_code[i], h.is_day ? h.is_day[i] : 1)));
-      cell.appendChild(el('div', 't', temp(h.temperature_2m[i])));
-      var p = h.precipitation_probability ? h.precipitation_probability[i] : null;
-      cell.appendChild(el('div', 'p', (p !== null && p !== undefined && p >= 20) ? p + ' %' : ''));
+      i = cur + k * 2;
+      if (i >= H.length) { break; }
+      var cell = el('div', 'hr'), mm = H[i].mm + (H[i + 1] ? H[i + 1].mm : 0);
+      cell.appendChild(el('div', 'h', pad(new Date(H[i].t).getHours())));
+      cell.appendChild(el('div', 'i', H[i].icon));
+      cell.appendChild(el('div', 't', temp(H[i].temp)));
+      cell.appendChild(el('div', 'p', mm >= 0.1 ? num(mm, 1) + ' mm' : ''));
       hoursBox.appendChild(cell);
     }
   }
@@ -639,8 +727,8 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
 
   /* ---------- päivityssilmukka ---------- */
   var modules = [];
-  function add(on, everyMs, run, render) { if (on) { modules.push({ every: everyMs, last: 0, run: run, render: render }); } }
-  add(CONFIG.saa.paalla, CONFIG.saa.paivitysMin * 60000, loadWeather, null);
+  function add(on, everyMs, run, render, retryMs) { if (on) { modules.push({ every: everyMs, last: 0, run: run, render: render, retry: retryMs }); } }
+  add(CONFIG.saa.paalla, CONFIG.saa.paivitysMin * 60000, loadWeather, renderWeather, 600000); // virheestä uusi yritys vasta 10 min päästä (Yr:n ehdot)
   add(CONFIG.junat.paalla, CONFIG.junat.paivitysSek * 1000, loadTrains, renderTrains);
   add(busesOn(), CONFIG.bussit.paivitysSek * 1000, loadBuses, renderBuses);
   add(CONFIG.uutiset.paalla, CONFIG.uutiset.paivitysMin * 60000, loadNews, renderNews);
@@ -662,7 +750,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
 
   function startRun(m) {
     m.last = Date.now();
-    m.run(function (success) { if (!success) { m.last = Date.now() - m.every + 30000; } }); // virheestä uusi yritys 30 s päästä
+    m.run(function (success) { if (!success) { m.last = Date.now() - m.every + (m.retry || 30000); } }); // virheestä uusi yritys (oletus 30 s päästä)
   }
   var scrollEl = $('app'), lastTouch = 0;
   function touched() { lastTouch = Date.now(); }
