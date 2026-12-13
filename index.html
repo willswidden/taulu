@@ -155,11 +155,11 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     // Avaimen, osoitteen ja pysäkit voi antaa myös sivun osoitteessa (?avain=...&osoite=...&pysakit=...),
     // jolloin ne eivät jää julkiseen tiedostoon.
     // otsikko: bussipaneelin otsikko.
-    // valinnat: tarkka valinta pysäkki + linja -pareina, esim. { pysakki: 'Rykmentinkatu P', linja: '3' }. Linjoja voi olla useita pilkulla: '4,5'. Tyhjä [] = ei käytössä.
+    // valinnat: tarkka valinta pysäkki + linja -pareina, esim. { pysakki: 'Rykmentinkatu P', linja: '3', nimi: 'Tori' }. 'nimi' (valinnainen) näytetään määränpäänä. Linjoja voi olla useita pilkulla: '4,5'. Tyhjä [] = ei käytössä.
     // pysakit: valitut pysäkit (tunnus kuten 'H0123', koko nimi tai gtfsId). Tyhjä [] = kaikki 'sade' metrin säteellä olevat pysäkit.
     // linjat: valitut linjat, esim. ['4','5']. Tyhjä [] = kaikki linjat.
     // suunta: valinnainen. Näytetään vain bussit, jotka pysähtyvät myöhemmin pysäkillä, jonka nimessä on tämä sana (esim. 'Kauppatori'). Tyhjä '' = pois.
-    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, otsikko: 'Bussit torille', valinnat: [{ pysakki: 'Rykmentinkatu P', linja: '3' }, { pysakki: 'Kasarmikatu I', linja: '96' }], linjat: [], suunta: '', suuntaNimi: '', maara: 30, paivitysSek: 45 },
+    bussit:   { paalla: true, avain: 'd3c4a963f8ae43d18991d7a092a47ed5', alue: 'waltti', pysakit: [], osoite: '', lat: 60.97, lon: 25.63, sade: 800, otsikko: 'Bussit torille ja trioon', valinnat: [{ pysakki: 'Rykmentinkatu P', linja: '3', nimi: 'Tori' }, { pysakki: 'Rykmentinkatu P', linja: '32', nimi: 'Trio' }, { pysakki: 'Kasarmikatu I', linja: '96' }], linjat: [], suunta: '', suuntaNimi: '', maara: 30, paivitysSek: 45 },
 
     // Uutiset: pois käytöstä (paalla: false). Jos haluat takaisin, vaihda true. Syötteen voi vaihtaa mihin tahansa RSS-osoitteeseen.
     uutiset:  { paalla: false, syote: 'https://feeds.yle.fi/uutiset/v1/majorHeadlines/YLE_UUTISET.rss', maara: 4, paivitysMin: 10 },
@@ -218,7 +218,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
   var stationsNext = 0, stationsDone = false;
 
   // Versiotunnus: näkyy pienenä oikeassa alakulmassa. Sivu tarkistaa 5 min välein, onko GitHubissa uudempi versio, ja lataa itsensä uudelleen.
-  var BUILD = '20261213-1250';
+  var BUILD = '20261213-1302';
   var startedAt = Date.now(), lastCheck = Date.now();
   function checkUpdate() {
     request('GET', window.location.pathname + '?v=' + Date.now(), null, null, function (txt) {
@@ -476,7 +476,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
     var url = 'https://api.digitransit.fi/routing/v2/' + b.alue + '/gtfs/v1?digitransit-subscription-key=' + encodeURIComponent(b.avain);
     request('POST', url, JSON.stringify({ query: busQuery(b, la, lo) }), { 'Content-Type': 'application/json' }, function (txt) {
       try {
-        var j = JSON.parse(txt), stops = [], seenId = {}, i, s, p, z, r, key, v;
+        var j = JSON.parse(txt), stops = [], seenId = {}, i, s, p, z, r, key, v, label;
         if (!j.data) { throw new Error('no data'); }
         var add = function (x) { if (x && !seenId[x.gtfsId]) { seenId[x.gtfsId] = true; stops.push(x); } };
         for (key in j.data) {
@@ -515,18 +515,20 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #e9eff6;
           }
           for (s = 0; s < sts.length; s++) {
             var st = sts[s];
+            label = '';
             if (okPat && !(st.trip && st.trip.pattern && okPat[st.trip.pattern.code])) { continue; }
             if (stopRules) {
               var lineOk = false, ln = st.trip && st.trip.route ? st.trip.route.shortName : '';
+              label = '';
               for (r = 0; r < stopRules.length; r++) {
-                if (!stopRules[r].linja || inList(String(stopRules[r].linja).split(','), [ln])) { lineOk = true; break; }
+                if (!stopRules[r].linja || inList(String(stopRules[r].linja).split(','), [ln])) { lineOk = true; label = stopRules[r].nimi || ''; break; }
               }
               if (!lineOk) { continue; }
             }
             if (b.linjat && b.linjat.length && !inList(b.linjat, [st.trip && st.trip.route ? st.trip.route.shortName : ''])) { continue; }
             out.push({
               line: st.trip && st.trip.route ? st.trip.route.shortName : '',
-              head: st.headsign || '',
+              head: label || st.headsign || '',
               stop: stops[i].name,
               time: (st.serviceDay + st.realtimeDeparture) * 1000,
               sched: (st.serviceDay + st.scheduledDeparture) * 1000,
